@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>早見表｜伊藤班電工ツールポータル</title>
+<meta name="theme-color" content="#1f2a44">
+<style>
+  :root{
+    --bg:#f4f1ea; --ink:#1f2a44; --sub:#5b6478; --card:#fff;
+    --line:#e2ddd2; --accent:#e8a317; --accent-ink:#3a2a00; --soon:#a8adb8;
+    --hit:#fdf0d2; --ng:#b3261e;
+  }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;
+    -webkit-text-size-adjust:100%;}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  header{background:var(--ink);color:#fff;padding:18px 16px 16px;padding-top:calc(18px + env(safe-area-inset-top))}
+  .wrap{max-width:720px;margin:0 auto}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  h1{margin:0;font-size:24px;font-weight:800}
+  .back{color:#fff;text-decoration:none;font-weight:700;font-size:14px;border:1px solid rgb(255 255 255/.5);border-radius:999px;padding:8px 14px}
+  .search{margin-top:14px;position:relative}
+  .search input{width:100%;font-size:17px;padding:12px 14px;border-radius:10px;border:0;background:#fff;color:var(--ink);min-height:48px}
+  main{padding:8px 16px 48px}
+  h2{font-size:13px;color:var(--sub);letter-spacing:.08em;margin:22px 4px 10px;font-weight:700}
+  .list{display:grid;gap:10px}
+  details.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  details.card[open]{border-color:var(--ink)}
+  summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;min-height:60px;cursor:pointer}
+  summary::-webkit-details-marker{display:none}
+  summary .t{flex:1}
+  summary .name{font-weight:700;font-size:16px}
+  summary .desc{font-size:12.5px;color:var(--sub);margin-top:2px;line-height:1.45}
+  .tag{font-size:10.5px;font-weight:700;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:1px 6px;white-space:nowrap;margin-left:6px;vertical-align:2px}
+  .tag.kanri{color:#7a4b00;border-color:#e8c98a;background:#fff6e2}
+  .star{flex:none;border:0;background:none;font-size:22px;width:44px;height:44px;color:#c9c3b6}
+  .star[aria-pressed=true]{color:var(--accent)}
+  .soon{display:flex;align-items:center;gap:10px;background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:12px 16px;min-height:56px;opacity:.65}
+  .soon .t{flex:1}
+  .body{padding:4px 16px 18px;border-top:1px solid var(--line)}
+  .empty{color:var(--sub);text-align:center;padding:30px 0}
+  /* 道具 */
+  .form{display:grid;gap:12px;margin-top:12px}
+  .form label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px;font-weight:700}
+  .form input,.form select{width:100%;font-size:20px;font-weight:700;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:50px}
+  .seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:0;background:var(--bg);min-height:50px;font-weight:700}
+  .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+  .go{border:0;background:var(--ink);color:#fff;border-radius:12px;min-height:56px;font-size:19px;font-weight:800;letter-spacing:.08em}
+  .res{margin-top:14px;border:2px solid var(--ink);border-radius:14px;padding:14px}
+  .res .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .res .k{font-size:12.5px;color:var(--sub)}
+  .res .v{font-size:30px;font-weight:900;line-height:1.1}
+  .res .v small{font-size:15px;font-weight:700;margin-left:4px}
+  .res .row{font-size:13px;color:var(--sub);margin-top:10px}
+  .note{margin:10px 0 0;padding:8px 10px;border-radius:8px;font-size:14px;background:#fbe7e5;color:var(--ng)}
+  .scroll{overflow-x:auto;margin-top:16px;-webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse;font-size:13px;background:#fff;white-space:nowrap}
+  th,td{border:1px solid var(--line);padding:5px 6px;text-align:center;font-variant-numeric:tabular-nums}
+  th{background:var(--bg);color:var(--sub);font-size:12px}
+  td.l{background:#fbfaf5;font-weight:700}
+  td .d{display:block;color:var(--sub);font-size:11.5px}
+  tr.hitr td{background:var(--hit)}
+  td.hit{background:var(--accent)!important;color:var(--accent-ink);font-weight:800}
+  td.hit .d{color:var(--accent-ink)}
+  .cap{font-size:12.5px;color:var(--sub);margin:10px 0 0;line-height:1.6}
+  footer{text-align:center;font-size:11px;color:var(--sub);padding:0 16px 30px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top"><h1>📏 早見表</h1><a class="back" href="../">‹ ポータル</a></div>
+    <div class="search"><input id="q" type="search" placeholder="さがす（例：モーター、CVT、VE）" autocomplete="off"></div>
+  </div>
+</header>
+<main class="wrap" id="app"></main>
+<footer>☆を押すと「よく使う」に上がる（このスマホだけに保存）</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ブラウザの保存名（ポータル内でツールごとにかぶらないように）
+const KEY='hayami-v1';
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')||{}}catch(_){return {}}};
+const save=st=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(_){}};
+let st=load(); if(!Array.isArray(st.stars))st.stars=[];
+
+// ===== 電動機 幹線・ブレーカー（200V 三相誘導電動機・総和、CVケーブル）=====
+const MCOL=[0.75,1.5,2.2,3.7,5.5,7.5,11,15,18.5,22,30,37,45,55];
+const rep=(v,n)=>Array(n).fill(v);
+const pad=a=>a.concat(rep(null,14-a.length));
+const padD=a=>pad(rep(null,4).concat(a)); // スターデルタは 5.5kW の列から
+// [総和kW以下, 最大使用電流A以下, 幹線最小sq, 最大亘長m, じか入れ遮断器A[], スターデルタ遮断器A[]]
+const MROWS=[
+ [3,15,2,16,   pad([20,30,30]),                    pad([])],
+ [4.5,20,2,13, pad([30,30,40,50]),                 pad([])],
+ [6.3,30,5.5,24,pad([40,40,40,50,75]),             padD([40])],
+ [8.2,40,8,26, pad([50,50,50,60,75,100]),          padD([50,50])],
+ [12,50,14,36, pad([75,75,75,75,75,100,125]),      padD([75,75,75])],
+ [15.7,75,14,24,pad([100,100,100,100,100,100,125,125]),padD([100,100,100,100])],
+ [19.5,90,22,31,pad(rep(125,9)),                   padD(rep(125,5))],
+ [23.2,100,22,28,pad(rep(125,9).concat([150])),    padD(rep(125,6))],
+ [30,125,38,38,pad(rep(175,10)),                   padD(rep(175,6))],
+ [37.5,150,60,52,pad(rep(200,11)),                 padD(rep(200,7))],
+ [45,175,60,44,pad(rep(225,11).concat([250])),     padD(rep(225,8))],
+ [52.5,200,100,65,pad(rep(250,12).concat([300])),  padD(rep(250,8).concat([300]))],
+ [63.7,250,100,52,pad(rep(350,13).concat([400])),  padD(rep(350,10))],
+ [75,300,200,66,rep(400,14),                       padD(rep(400,10))],
+ [86.2,350,250,74,rep(500,14),                     padD(rep(500,10))],
+];
+let mState={sum:'',max:'',yd:false};
+
+function motorTable(ri,ci,yd){
+  return `<div class="scroll"><table><thead>
+    <tr><th rowspan="2">総和<br>kW以下</th><th rowspan="2">最大<br>電流A</th><th rowspan="2">幹線<br>sq</th><th rowspan="2">亘長<br>m</th><th colspan="14">一番大きい電動機 kW（上：じか入れ／下：スターデルタ）遮断器A</th></tr>
+    <tr>${MCOL.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>
+    ${MROWS.map((r,i)=>`<tr class="${i===ri?'hitr':''}"><td class="l">${r[0]}</td><td>${r[1]}</td><td><b>${r[2]}</b></td><td>${r[3]}</td>${MCOL.map((c,j)=>`<td class="${i===ri&&j===ci?'hit':''}">${r[4][j]??'-'}<span class="d">${r[5][j]??'-'}</span></td>`).join('')}</tr>`).join('')}
+  </tbody></table></div>
+  <p class="cap">最大亘長は末端までの電圧降下2%。「一番大きい電動機」には同時に始動するものを含む。CVの許容電流は基底温度30℃で計算。2本以上並べるときは低減率を考える。出典：技術資料室 A12。</p>`;
+}
+function motorBody(){
+  return `<div class="form">
+    <div><label for="mSum">電動機の総和 kW</label><input id="mSum" inputmode="decimal" placeholder="例 12" value="${esc(mState.sum)}"></div>
+    <div><label for="mMax">一番大きい電動機 kW</label><select id="mMax"><option value="">えらぶ</option>${MCOL.map(c=>`<option ${String(c)===mState.max?'selected':''}>${c}</option>`).join('')}</select></div>
+    <div><label>一番大きい電動機の始動</label><div class="seg" id="mYd"><button type="button" data-yd="0" aria-pressed="${!mState.yd}">じか入れ</button><button type="button" data-yd="1" aria-pressed="${mState.yd}">スターデルタ</button></div></div>
+    <button type="button" class="go" id="mGo">引く</button>
+  </div><div id="mRes" aria-live="polite"></div><div id="mTbl">${motorTable()}</div>`;
+}
+function motorCalc(){
+  const S=+String(mState.sum).replace(/[^0-9.]/g,''), M=+mState.max, yd=mState.yd;
+  const out=$('#mRes'); let err='';
+  if(!(S>0))err='総和の kW を入れてね。';
+  else if(!M)err='一番大きい電動機の kW を選んでね。';
+  else if(M>S)err='一番大きい電動機が総和より大きくなってる。入れ間違いじゃない？';
+  else if(S>MROWS[MROWS.length-1][0])err=`総和 ${MROWS[MROWS.length-1][0]}kW までの表だよ。それより大きいのは別に計算してね。`;
+  else if(yd&&M<5.5)err='スターデルタの欄は 5.5kW 以上だけ。それより小さいならじか入れで見てね。';
+  if(err){out.innerHTML=`<div class="res"><p class="note" style="margin:0">${esc(err)}</p></div>`;$('#mTbl').innerHTML=motorTable();return}
+  const ri=MROWS.findIndex(r=>S<=r[0]), ci=MCOL.indexOf(M), r=MROWS[ri], br=(yd?r[5]:r[4])[ci];
+  if(br==null){out.innerHTML=`<div class="res"><p class="note" style="margin:0">この組み合わせは表にないよ。一番大きい電動機が総和に比べて大きすぎる。</p></div>`;$('#mTbl').innerHTML=motorTable(ri);return}
+  out.innerHTML=`<div class="res"><div class="grid">
+    <div><div class="k">幹線（CV）最小</div><div class="v">${r[2]}<small>sq</small></div></div>
+    <div><div class="k">配線用遮断器</div><div class="v">${br}<small>A</small></div></div>
+    <div><div class="k">最大亘長</div><div class="v">${r[3]}<small>m</small></div></div>
+    <div><div class="k">最大使用電流</div><div class="v">${r[1]}<small>A以下</small></div></div>
+  </div><div class="row">総和 ${r[0]}kW 以下の行 × 一番大きい ${M}kW（${yd?'スターデルタ':'じか入れ'}）の欄</div></div>`;
+  $('#mTbl').innerHTML=motorTable(ri,ci,yd);
+  out.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function motorBind(){
+  $('#mSum').addEventListener('input',e=>{e.target.value=e.target.value.replace(/[０-９．]/g,c=>c==='．'?'.':String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[^0-9.]/g,'');mState.sum=e.target.value});
+  $('#mSum').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();motorCalc()}});
+  $('#mMax').addEventListener('change',e=>{mState.max=e.target.value});
+  $('#mYd').addEventListener('click',e=>{const b=e.target.closest('[data-yd]');if(!b)return;mState.yd=b.dataset.yd==='1';$('#mYd').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  $('#mGo').addEventListener('click',motorCalc);
+}
+
+// ===== 早見表の一覧。足すときはここに1件足す（body が無いものは「準備中」）=====
+const CATS=['配管・スリーブ','ケーブル','支持金具','幹線・ブレーカー'];
+const TABLES=[
+  {id:'motor',cat:'幹線・ブレーカー',name:'電動機の幹線とブレーカー',desc:'200V 三相誘導電動機の総和から、幹線の太さ・遮断器・亘長',tags:['管理向け'],kw:'モーター 電動機 動力 幹線 ブレーカー 遮断器 MCCB 亘長 CV スターデルタ じか入れ 200V 三相 A12',body:motorBody,bind:motorBind},
+  {id:'pipe',cat:'配管・スリーブ',name:'管・スリーブの外形',desc:'PF・CD・VE・鋼管、スリーブの外径',kw:'管 外径 外形 スリーブ PF CD VE 鋼管'},
+  {id:'ve',cat:'配管・スリーブ',name:'VEサイズ選定',desc:'占積率3パターンで管のサイズを選ぶ',kw:'VE 占積率 線積率 管 サイズ 選定'},
+  {id:'cvt',cat:'ケーブル',name:'CVT 仕上外径',desc:'CVT のサイズごとの仕上外径',kw:'CVT 仕上外径 外径 ケーブル'},
+  {id:'negros',cat:'支持金具',name:'ネグロス支持金具の対応表',desc:'ケーブル・管と支持金具の組み合わせ',kw:'ネグロス 支持金具 サドル クリップ'},
+];
+
+const isOpen={};
+function card(t){
+  const tags=(t.tags||[]).map(g=>`<span class="tag ${g==='管理向け'?'kanri':''}">${esc(g)}</span>`).join('');
+  if(!t.body)return `<div class="soon"><div class="t"><div class="name" style="font-weight:700">${esc(t.name)}${tags}</div><div class="desc" style="font-size:12.5px;color:var(--sub)">${esc(t.desc)}</div></div><span class="tag">準備中</span></div>`;
+  const on=st.stars.includes(t.id);
+  return `<details class="card" id="${t.id}" ${isOpen[t.id]?'open':''}><summary><div class="t"><div class="name">${esc(t.name)}${tags}</div><div class="desc">${esc(t.desc)}</div></div><button type="button" class="star" data-star="${t.id}" aria-pressed="${on}" aria-label="よく使うに入れる">${on?'★':'☆'}</button></summary><div class="body" data-body="${t.id}"></div></details>`;
+}
+function render(){
+  const q=$('#q').value.trim().toLowerCase();
+  const hit=t=>!q||q.split(/\s+/).every(w=>(t.name+' '+t.desc+' '+(t.kw||'')+' '+t.cat).toLowerCase().includes(w));
+  const list=TABLES.filter(hit);
+  let html='';
+  const fav=list.filter(t=>t.body&&st.stars.includes(t.id));
+  if(fav.length&&!q)html+=`<h2>★ よく使う</h2><div class="list">${fav.map(card).join('')}</div>`;
+  CATS.forEach(c=>{const ts=list.filter(t=>t.cat===c&&!(fav.includes(t)&&!q));if(ts.length)html+=`<h2>${esc(c)}</h2><div class="list">${ts.map(card).join('')}</div>`});
+  $('#app').innerHTML=html||`<p class="empty">見つからなかったよ</p>`;
+  document.querySelectorAll('details.card[open]').forEach(fill);
+}
+function fill(d){
+  const t=TABLES.find(x=>x.id===d.id), b=d.querySelector('[data-body]');
+  if(!b.innerHTML){b.innerHTML=t.body();t.bind&&t.bind()}
+}
+$('#app').addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('details.card'))return;isOpen[d.id]=d.open;if(d.open)fill(d)},true);
+$('#app').addEventListener('click',e=>{
+  const s=e.target.closest('[data-star]');if(!s)return;
+  e.preventDefault();e.stopPropagation();
+  const id=s.dataset.star;
+  st.stars=st.stars.includes(id)?st.stars.filter(x=>x!==id):st.stars.concat(id);save(st);render();
+});
+$('#q').addEventListener('input',render);
+
+// #motor みたいにアドレスの後ろに付けると、その表を開いた状態で出る
+const h=location.hash.slice(1); if(TABLES.some(t=>t.id===h&&t.body))isOpen[h]=true;
+render();
+if(h&&isOpen[h])setTimeout(()=>{const d=document.getElementById(h);d&&d.scrollIntoView({block:'start'})},50);
+}
+</script>
+</body>
+</html>
