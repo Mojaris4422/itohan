@@ -395,9 +395,12 @@ const md = ms => { if (!ms) return ""; const d = new Date(ms); return `${d.getMo
 function draft() {
   const k = st.site;
   let d = st.drafts[k];
-  if (!d || d.day !== today()) d = st.drafts[k] = { day: today(), status: "", marks: {}, other: "", need: "", can: "", zan: "", note: "", up: "" };
+  if (!d || d.day !== today()) d = st.drafts[k] = { day: today(), sts: [], marks: {}, other: "", need: "", can: "", zan: "", note: "", up: "" };
+  if (!Array.isArray(d.sts)) d.sts = d.status ? [d.status] : []; // 前の形の下書き
   return d;
 }
+// 状況：「予定どおり終わった」は1つだけ、それ以外は複数OK
+const stText = d => STATUS.filter(s => d.sts.includes(s)).join("・");
 const label = t => t.rep === "階" ? `${t.floor}F ${t.text}` : t.text;
 
 function lineText(op) {
@@ -415,7 +418,7 @@ function buildReport() {
   const d = draft(), todos = reportable();
   const pick = n => todos.filter(t => d.marks[t.id] === n);
   const bullets = a => a.map(t => "・" + label(t)).join("\n");
-  return { a: "report", rid: uid(), site: st.site, date: today(), up: d.up || hhmm(new Date()), status: d.status,
+  return { a: "report", rid: uid(), site: st.site, date: today(), up: d.up || hhmm(new Date()), status: stText(d),
     doneIds: pick(1).map(t => t.id), partialIds: pick(2).map(t => t.id), doneText: bullets(pick(1)), partialText: bullets(pick(2)),
     other: d.other.trim(), need: d.need.trim(), can: d.can.trim(), zan: d.zan.trim(), note: d.note.trim(), name: st.name };
 }
@@ -498,7 +501,7 @@ function render() {
   const reps = st.data.reports.filter(r => r.site === st.site).slice(0, 6);
   const rtodos = reportable();
   const mark = t => d.marks[t.id] || 0;
-  const canSend = st.name && d.status;
+  const canSend = st.name && d.sts.length;
   const nConfirm = open.filter(t => t.state === "確認待ち").length;
   const hasTmpl = st.data.todos.some(t => t.site === st.site && t.rep);
 
@@ -520,8 +523,8 @@ function render() {
 
   <section class="card">
     <h2>🏁 今日の上がり報告 <small>${today()} ${esc(st.site)}</small></h2>
-    <div class="q">状況</div>
-    <div class="chips">${STATUS.map(s => `<button type="button" data-st="${esc(s)}" aria-pressed="${d.status === s}">${esc(s)}</button>`).join("")}</div>
+    <div class="q">状況（予定どおり以外は複数OK）</div>
+    <div class="chips">${STATUS.map(s => `<button type="button" data-st="${esc(s)}" aria-pressed="${d.sts.includes(s)}">${esc(s)}</button>`).join("")}</div>
 
     <div class="q">やることリストから（1回タップで終わった、2回で途中）</div>
     ${rtodos.length ? `<div class="chips">${rtodos.map(t => `<button type="button" data-mk="${esc(t.id)}" aria-pressed="${mark(t) === 1}" class="${mark(t) === 2 ? "half" : ""}">${mark(t) === 1 ? "<i>✓</i>" : mark(t) === 2 ? "<i>△</i>" : ""}${esc(label(t))}</button>`).join("")}</div>
@@ -546,7 +549,7 @@ function render() {
     <div class="time"><input type="time" id="up" value="${esc(d.up)}" aria-label="上がり時刻"><button type="button" id="upNow">いま</button></div>
 
     <button id="send" type="button" ${canSend ? "" : "disabled"}>送る（LINE用にコピーも）</button>
-    ${!st.name ? `<div class="hint">送る前に、上の「名前を入れる」で名前を入れてください</div>` : !d.status ? `<div class="hint">状況を1つ選ぶと送れます</div>` : ""}
+    ${!st.name ? `<div class="hint">送る前に、上の「名前を入れる」で名前を入れてください</div>` : !d.sts.length ? `<div class="hint">状況を選ぶと送れます</div>` : ""}
     <div class="sub2"><button type="button" id="copyOnly">コピーだけ</button><a href="https://line.me/R/" rel="noopener">LINEを開く</a></div>
   </section>
 
@@ -627,7 +630,12 @@ document.addEventListener("click", async e => {
       return;
     }
   }
-  if (ds.st) { const d = draft(); d.status = d.status === ds.st ? "" : ds.st; save(); return render(); }
+  if (ds.st) {
+    const d = draft(), on = d.sts.includes(ds.st);
+    if (ds.st === STATUS[0]) d.sts = on ? [] : [ds.st];
+    else d.sts = on ? d.sts.filter(x => x !== ds.st) : [...d.sts.filter(x => x !== STATUS[0]), ds.st];
+    save(); return render();
+  }
   if (ds.mk) { const d = draft(); d.marks[ds.mk] = ((d.marks[ds.mk] || 0) + 1) % 3; save(); return render(); }
   if (b.id === "upNow") { draft().up = hhmm(new Date()); save(); return render(); }
   if (b.id === "copyOnly") {
