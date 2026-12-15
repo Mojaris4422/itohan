@@ -165,7 +165,7 @@ function pbTable(hit){
   <p class="cap">裸圧着端子（R形など）・Pスリーブ・Bスリーブは同じ範囲。60以上は油圧式圧着工具＋ダイス、それ以下は圧着工具 裸圧着端子・スリーブ用（赤）。</p>`;
 }
 function slimTable(hit){
-  return `<table><thead><tr><th>サイズ</th><th>スリムを頼める端子</th></tr></thead><tbody>${Object.entries(SLIM).map(([k,v])=>`<tr class="${hit&&hit.includes(k)?'hit':''}"><td><b>${k}</b></td><td>${v.join('　')}</td></tr>`).join('')}</tbody></table>
+  return `<table><thead><tr><th>サイズ</th><th>スリムを頼める端子</th></tr></thead><tbody>${Object.entries(SLIM).sort((a,b)=>a[0]-b[0]).map(([k,v])=>`<tr class="${hit&&hit.includes(k)?'hit':''}"><td><b>${k}</b></td><td>${v.join('　')}</td></tr>`).join('')}</tbody></table>
   <p class="cap">主要なものだけのメモ。後ろの数字はネジ径（5S＝M5 用のスリム）。</p>`;
 }
 function ceTable(hit){

@@ -218,7 +218,7 @@ function crimpTable(k){
   if(k==='ce')return T(['サイズ','抱合範囲 mm²'],CR.CE.map(([s,a,b])=>[s,`${a} 〜 ${b}`]),'圧着工具 閉端接続子用（青）。範囲が重なっているので、入るうち一番小さいのを選ぶ。');
   if(k==='ring')return T(['刻印','換算合計 sq','組み合わせ（JIS）'],CR.RING.map(([m,a,b,c])=>[m,`${a?a+' 超':''}〜 ${b}`,`<span style="white-space:normal">${c}</span>`]),'換算は 1.6mm＝2sq、2.0mm＝3.5sq、2.6mm＝5.5sq。○と小は同じ小スリーブ。リングスリーブ用圧着工具（黄）。');
   if(k==='t')return T(['コネクタ・ダイス','合計 sq','圧縮回数'],CR.TT.map(([s,a,b,n])=>[s,`〜 ${b}`,n?n+'回':'—']),'幹線と分岐を全部足して選ぶ。ダイスはコネクタと同じ名前、手動油圧式圧着工具。');
-  return T(['サイズ','スリムを頼める端子'],Object.entries(CR.SLIM).map(([a,v])=>[a,v.join('　')]),'主要なものだけ。後ろの数字はネジ径（5S＝M5 用のスリム）。');
+  return T(['サイズ','スリムを頼める端子'],Object.entries(CR.SLIM).sort((a,b)=>a[0]-b[0]).map(([a,v])=>[a,v.join('　')]),'主要なものだけ。後ろの数字はネジ径（5S＝M5 用のスリム）。');
 }
 function crimpBody(){
   const cur=CRK.some(x=>x[0]===st.crimp)?st.crimp:'pb';
