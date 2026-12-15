@@ -59,11 +59,14 @@ h1 small{display:block;font-size:12.5px;font-weight:500;opacity:.9;margin-top:4p
 .note{background:var(--warn2);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13.5px;margin:10px 0}
 .hint{font-size:12px;color:var(--sub);margin-top:6px}
 
-.addrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;margin-bottom:8px}
-.addrow input{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:6px 10px;min-height:44px;font-size:16px}
-.addrow button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:0 12px;font-weight:700}
+/* 足す欄：急ぎは入力欄の中の小さいオプション、＋が操作 */
+.addrow{display:flex;gap:6px;margin-bottom:8px}
+.inbox{flex:1;display:flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 4px 0 0}
+.inbox input{flex:1;border:0;background:none;padding:6px 10px;min-height:44px;font-size:16px;outline:none}
+.inbox:focus-within{outline:3px solid var(--g);outline-offset:1px}
+.addrow .urg{flex:none;border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:999px;min-height:32px;padding:0 9px;font-size:12.5px;font-weight:700;white-space:nowrap}
 .addrow .urg[aria-pressed=true]{background:var(--ng);border-color:var(--ng);color:#fff}
-.addrow .go{background:var(--g);border-color:var(--g);color:#fff}
+.addrow .go{flex:none;width:52px;min-height:46px;border:0;border-radius:12px;background:var(--g);color:#fff;font-size:28px;font-weight:500;line-height:1;display:flex;align-items:center;justify-content:center}
 
 /* やることリスト（1件1行に詰める） */
 .todos{list-style:none;margin:0;padding:0;display:grid;gap:4px}
@@ -514,9 +517,11 @@ function render() {
       ${boss && open.length > 1 ? `<button type="button" id="sortBtn" aria-pressed="${sorting}">${sorting ? "並べ替え完了" : "並べ替え"}</button>` : ""}</h2>
     ${sorting ? `<div class="hint" style="margin:-2px 0 8px">右の ≡ を押さえたまま上下に動かして、「並べ替え完了」</div>` : `
     <form class="addrow" id="addForm">
-      <input id="newTodo" placeholder="例：3F 天井スリーブ" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="やることを足す">
-      <button type="button" class="urg" id="urg" aria-pressed="${newUrgent}">急ぎ</button>
-      <button class="go" type="submit">足す</button>
+      <div class="inbox">
+        <input id="newTodo" placeholder="例：3F 天井スリーブ" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="やることを足す">
+        <button type="button" class="urg" id="urg" aria-pressed="${newUrgent}">${newUrgent ? "☑ 急ぎ" : "☐ 急ぎ"}</button>
+      </div>
+      <button class="go" type="submit" aria-label="足す">＋</button>
     </form>`}
     ${open.length ? `<ul class="todos" id="openList">${open.map(todoLi).join("")}</ul>` : `<div class="empty">この現場のやることはありません</div>`}
     ${!sorting && !hasTmpl && boss ? `<button type="button" class="tmplbtn" id="tmplBtn">＋ 躯体のくり返し作業を入れる</button>` : ""}
@@ -609,7 +614,7 @@ document.addEventListener("click", async e => {
   if (b.id === "cfgSite") return siteCfg();
   if (b.id === "bossBtn") return bossMode();
   if (ds.site !== undefined) { st.site = ds.site; openId = ""; sorting = false; save(); return render(); }
-  if (b.id === "urg") { newUrgent = !newUrgent; return b.setAttribute("aria-pressed", newUrgent); }
+  if (b.id === "urg") { newUrgent = !newUrgent; b.textContent = newUrgent ? "☑ 急ぎ" : "☐ 急ぎ"; return b.setAttribute("aria-pressed", newUrgent); }
   if (b.id === "sortBtn") {
     if (sorting) { const ids = [...$("openList").children].map(x => x.dataset.id); sorting = false; return act({ a: "order", site: st.site, ids }); }
     sorting = true; openId = ""; return render();
