@@ -84,6 +84,7 @@
 <main class="wrap" id="app"></main>
 <footer>☆を押すと「よく使う」に上がる（このスマホだけに保存）</footer>
 
+<script src="../shared/crimp-data.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -195,13 +196,34 @@ function pipeBind(){
   $('#pipeSel').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;st.pipe=b.dataset.p;save(st);$('#pipeSel').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#pipeTbl').innerHTML=pipeTable(b.dataset.p)});
 }
 
+
+// ===== 圧着端子・スリーブ（データは ../shared/crimp-data.js、圧着maniaDX と共用）=====
+const CR=window.CRIMP;
+const CRK=[['pb','裸圧着・P・B'],['ce','CE'],['ring','リングスリーブ'],['t','T型コネクタ'],['slim','スリム']];
+function crimpTable(k){
+  const T=(h,rows,cap)=>`<div class="scroll" style="margin-top:12px"><table style="width:100%"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?'':'l'}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="cap">${cap}</p>`;
+  if(k==='pb')return T(['サイズ','抱合範囲 mm²','工具'],CR.PB.map(([s,a,b])=>[s,`${a} 〜 ${b}`,+s>=60?'油圧式':'赤']),'裸圧着端子・Pスリーブ・Bスリーブは同じ範囲（ニチフ）。60以上は油圧式圧着工具＋ダイス、それ以下は圧着工具 裸圧着端子・スリーブ用（赤）。');
+  if(k==='ce')return T(['サイズ','抱合範囲 mm²'],CR.CE.map(([s,a,b])=>[s,`${a} 〜 ${b}`]),'圧着工具 閉端接続子用（青）。範囲が重なっているので、入るうち一番小さいのを選ぶ。');
+  if(k==='ring')return T(['刻印','換算合計 sq','組み合わせ（JIS）'],CR.RING.map(([m,a,b,c])=>[m,`${a?a+' 超':''}〜 ${b}`,`<span style="white-space:normal">${c}</span>`]),'換算は 1.6mm＝2sq、2.0mm＝3.5sq、2.6mm＝5.5sq。○と小は同じ小スリーブ。リングスリーブ用圧着工具（黄）。');
+  if(k==='t')return T(['コネクタ・ダイス','合計 sq','圧縮回数'],CR.TT.map(([s,a,b,n])=>[s,`〜 ${b}`,n?n+'回':'—']),'幹線と分岐を全部足して選ぶ。ダイスはコネクタと同じ名前、手動油圧式圧着工具。');
+  return T(['サイズ','スリムを頼める端子'],Object.entries(CR.SLIM).map(([a,v])=>[a,v.join('　')]),'主要なものだけ。後ろの数字はネジ径（5S＝M5 用のスリム）。');
+}
+function crimpBody(){
+  const cur=CRK.some(x=>x[0]===st.crimp)?st.crimp:'pb';
+  return `<div class="chipsel" id="crSel">${CRK.map(([k,n])=>`<button type="button" data-c="${k}" aria-pressed="${k===cur}">${n}</button>`).join('')}</div><div id="crTbl">${crimpTable(cur)}</div><p class="cap">電線の太さと本数から出すなら <a href="../atchaku/">圧着maniaDX</a> へ。</p>`;
+}
+function crimpBind(){
+  $('#crSel').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;st.crimp=b.dataset.c;save(st);$('#crSel').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#crTbl').innerHTML=crimpTable(b.dataset.c)});
+}
+
 // ===== 早見表の一覧。足すときはここに1件足す（body が無いものは「準備中」）=====
-const CATS=['配管・スリーブ','ケーブル','支持金具','幹線・ブレーカー'];
+const CATS=['配管・スリーブ','ケーブル','圧着・接続','支持金具','幹線・ブレーカー'];
 const TABLES=[
   {id:'motor',cat:'幹線・ブレーカー',name:'電動機の幹線とブレーカー',desc:'200V 三相誘導電動機の総和から、幹線の太さ・遮断器・亘長',tags:['管理向け'],kw:'モーター 電動機 動力 幹線 ブレーカー 遮断器 MCCB 亘長 CV スターデルタ じか入れ 200V 三相 A12',body:motorBody,bind:motorBind},
   {id:'pipe',cat:'配管・スリーブ',name:'管・スリーブの外径',desc:'VE・VP・VU・PF・CD・鋼管・紙ボイド・FEP の呼びと外径',kw:'管 外径 外形 内径 呼び スリーブ PF CD VE VP VU 鋼管 E C G ねじなし 薄鋼 厚鋼 紙ボイド ボイド スリーブ 富士ボイド フジボイド 北海ボイド ホッカイボイド FEP エフレックス スーパーエフレックス',body:pipeBody,bind:pipeBind},
   {id:'kan',cat:'配管・スリーブ',name:'管サイズ選定',tags:['管理向け'],desc:'ケーブルのサイズと本数から、占積率で管のサイズを選ぶ',kw:'管 サイズ 選定 占積率 線積率 呼び 外径 VE VU VP 紙ボイド ボイド FEP エフレックス スーパーエフレックス FLEX フレックス'},
   {id:'cvt',cat:'ケーブル',name:'CVT 仕上外径',desc:'CVT のサイズごとの仕上外径',kw:'CVT 仕上外径 外径 ケーブル'},
+  {id:'crimp',cat:'圧着・接続',name:'圧着端子・スリーブの表',desc:'裸圧着端子・P・B、CE、リングスリーブ、T型コネクタ、スリム',kw:'圧着 端子 裸圧着 R形 Pスリーブ Bスリーブ CE 閉端 リングスリーブ T型 Tコネ コネクタ ダイス スリム 抱合範囲 ニチフ',body:crimpBody,bind:crimpBind},
   {id:'negros',cat:'支持金具',name:'ネグロス支持金具の対応表',desc:'ケーブル・管と支持金具の組み合わせ',kw:'ネグロス 支持金具 サドル クリップ'},
 ];
 
