@@ -264,7 +264,7 @@ function applyLocal(op) {
     (op.doneIds || []).forEach(id => setState(find(id), "確認待ち"));
     (op.partialIds || []).forEach(id => setState(find(id), "やりかけ"));
     d.reports.unshift({ at: now, date: op.date, name: op.name, site: op.site, up: op.up, status: op.status,
-      done: op.doneText, partial: op.partialText, other: op.other, need: op.need, can: op.can, zan: op.zan, note: op.note });
+      done: op.doneText, partial: op.partialText, other: op.other, need: op.need, can: op.can, zan: op.zan, zanX: op.zanX, note: op.note });
   }
 }
 function act(op) {
@@ -409,13 +409,29 @@ function draft() {
 const stText = d => STATUS.filter(s => d.sts.includes(s)).join("・");
 const label = t => t.rep === "階" ? `${t.floor}F ${t.text}` : t.text;
 
+// 残材の書き方：CD は 16-22-28、VVF は 1.6-2C・1.6-3C・2.0-2C の順に巻数を並べる（例：CD4-2-3、VVF3-3-2）
+// 展開して残す（CD16 4巻・CD22 2巻・CD28 3巻）。書き方に当てはまらないところはそのまま
+const ZAN_SIZES = { CD: ["CD16", "CD22", "CD28"], VVF: ["VVF1.6-2C", "VVF1.6-3C", "VVF2.0-2C"] };
+function expandZan(text) {
+  const t = String(text || "").replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[－−ー‐―]/g, "-").replace(/ｃｄ|ＣＤ/gi, "CD").replace(/ｖｖｆ|ＶＶＦ/gi, "VVF");
+  return t.replace(/\b(CD|VVF)\s*(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?(?![\d.\-CcＣ巻本mｍ])/gi, (m, k, a, b, c) => {
+    const names = ZAN_SIZES[k.toUpperCase()];
+    const out = [a, b, c].map((n, i) => n && Number(n) ? `${names[i]} ${n}巻` : "").filter(Boolean);
+    return out.length ? out.join("・") : m;
+  });
+}
+function zanHint(text) {
+  const x = expandZan(text);
+  return x && x !== String(text || "").trim() ? "→ " + esc(x) : "";
+}
 function lineText(op) {
   const L = [`【上がり報告】${op.date} ${op.site}`, `${op.name}　${op.up}上がり　${op.status}`];
   if (op.doneText) L.push("■終わった", op.doneText);
   if (op.partialText) L.push("■途中", op.partialText);
   if (op.other) L.push("■ほかにやった", op.other);
   if (op.need) L.push("■足りない", op.need + (op.can ? `\n→あれば：${op.can}` : ""));
-  if (op.zan) L.push("■残材", op.zan);
+  if (op.zan) L.push("■残材", op.zan + (op.zanX && op.zanX !== op.zan ? `\n（${op.zanX}）` : ""));
   if (op.note) L.push("■ひとこと", op.note);
   return L.join("\n");
 }
@@ -426,7 +442,7 @@ function buildReport() {
   const bullets = a => a.map(t => "・" + label(t)).join("\n");
   return { a: "report", rid: uid(), site: st.site, date: today(), up: d.up || hhmm(new Date()), status: stText(d),
     doneIds: pick(1).map(t => t.id), partialIds: pick(2).map(t => t.id), doneText: bullets(pick(1)), partialText: bullets(pick(2)),
-    other: d.other.trim(), need: d.need.trim(), can: d.can.trim(), zan: d.zan.trim(), note: d.note.trim(), name: st.name };
+    other: d.other.trim(), need: d.need.trim(), can: d.can.trim(), zan: d.zan.trim(), zanX: expandZan(d.zan.trim()), note: d.note.trim(), name: st.name };
 }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; }
@@ -547,12 +563,13 @@ function render() {
 
     <div class="q">足りないもの（何があれば何ができる）</div>
     <div class="field two">
-      <label for="f-need">何が</label><input id="f-need" data-f="need" value="${esc(d.need)}" maxlength="300" placeholder="例：VE22 10本">
-      <label for="f-can">あれば</label><input id="f-can" data-f="can" value="${esc(d.can)}" maxlength="300" placeholder="例：4F の配管が終わる">
+      <label for="f-need">何が</label><input id="f-need" data-f="need" value="${esc(d.need)}" maxlength="300" placeholder="例：VVF1.6-2C 2巻">
+      <label for="f-can">あれば</label><input id="f-can" data-f="can" value="${esc(d.can)}" maxlength="300" placeholder="例：4Fの配線ができる">
     </div>
 
     <div class="q">残材（現場に残っている材料）</div>
-    <div class="field"><textarea data-f="zan" maxlength="1000" placeholder="例：VE16 半端5本、ボックス少し">${esc(d.zan)}</textarea></div>
+    <div class="field"><textarea data-f="zan" maxlength="1000" placeholder="例：CD4-2-3、VVF3-3-2、ボックス20個">${esc(d.zan)}</textarea></div>
+    <div class="hint" id="zanX">${zanHint(d.zan)}</div>
 
     <div class="q">ひとこと</div>
     <div class="field"><input data-f="note" value="${esc(d.note)}" maxlength="300" placeholder="明日のことなど"></div>
@@ -570,7 +587,7 @@ function render() {
     ${reps.length ? reps.map(r => `<div class="rep">
       <div class="h">${esc(r.date)} ${esc(r.name)}<small>${esc(r.up)}上がり</small><span class="st${r.status === STATUS[0] ? "" : " w"}">${esc(r.status)}</span></div>
       <pre>${esc([r.done && "終わった\n" + r.done, r.partial && "途中\n" + r.partial, r.other && "ほか：" + r.other,
-        r.need && "足りない：" + r.need + (r.can ? " → " + r.can : ""), r.zan && "残材：" + r.zan, r.note && "ひとこと：" + r.note].filter(Boolean).join("\n"))}</pre></div>`).join("")
+        r.need && "足りない：" + r.need + (r.can ? " → " + r.can : ""), r.zan && "残材：" + (r.zanX || r.zan), r.note && "ひとこと：" + r.note].filter(Boolean).join("\n"))}</pre></div>`).join("")
       : `<div class="empty">ここ数日の報告はまだありません</div>`}
   </section>`;
 }
@@ -678,7 +695,7 @@ document.addEventListener("submit", e => {
 });
 document.addEventListener("input", e => {
   const f = e.target.dataset.f;
-  if (f) { draft()[f] = e.target.value; save(); }
+  if (f) { draft()[f] = e.target.value; save(); if (f === "zan" && $("zanX")) $("zanX").innerHTML = zanHint(e.target.value); }
   if (e.target.id === "up") { draft().up = e.target.value; save(); }
 });
 

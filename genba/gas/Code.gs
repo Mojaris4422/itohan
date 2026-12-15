@@ -21,7 +21,7 @@ const SH = {
   todo: { name: "やることリスト", head: ["ID", "現場", "内容", "急ぎ", "状態", "並び", "くり返し", "階", "回数", "前回",
     "足した人", "足した日時", "状態を変えた人", "状態を変えた日時"] },
   rep:  { name: "上がり報告", head: ["送った日時", "日付", "名前", "現場", "上がり時刻", "状況", "終わったこと", "途中のこと",
-    "ほかにやったこと", "足りないもの", "あれば何ができる", "残材", "ひとこと", "ID"] },
+    "ほかにやったこと", "足りないもの", "あれば何ができる", "残材", "ひとこと", "ID", "残材（展開）"] },
 };
 // やることリストの列（1から数える）
 const C = { id: 1, site: 2, text: 3, urgent: 4, state: 5, order: 6, rep: 7, floor: 8, count: 9, last: 10, by: 11, at: 12, sBy: 13, sAt: 14 };
@@ -78,7 +78,7 @@ function data_(level) {
     .filter(r => now - t_(r[0]) < REPORT_DAYS * 864e5)
     .map(r => ({ at: t_(r[0]), date: String(r[1]), name: String(r[2]), site: String(r[3]), up: String(r[4]),
       status: String(r[5]), done: String(r[6]), partial: String(r[7]), other: String(r[8]),
-      need: String(r[9]), can: String(r[10]), zan: String(r[11]), note: String(r[12]) }))
+      need: String(r[9]), can: String(r[10]), zan: String(r[11]), note: String(r[12]), zanX: String(r[14] || "") }))
     .reverse();
   return { ok: true, leader: level === 2, sites, todos, reports };
 }
@@ -193,9 +193,10 @@ function apply_(op, level) {
       const sh = sheet_("rep");
       const rid = s_(op.rid, 40);
       if (rid && rows_(sh).some(r => String(r[13]) === rid)) return; // 2回届いても1件だけ
+      if (!sh.getRange(1, 15).getValue()) sh.getRange(1, 15).setValue("残材（展開）").setFontWeight("bold"); // 前からあるシートに列を足す
       sh.appendRow([new Date(), s_(op.date, 20), name, s_(op.site, 40), s_(op.up, 10), s_(op.status, 30),
         s_(op.doneText, 1000), s_(op.partialText, 1000), s_(op.other, 300), s_(op.need, 300), s_(op.can, 300),
-        s_(op.zan, 1000), s_(op.note, 300), rid]);
+        s_(op.zan, 1000), s_(op.note, 300), rid, s_(op.zanX, 2000)]);
       (op.doneIds || []).forEach(id => setState_(s_(id, 40), "確認待ち", name, level));
       (op.partialIds || []).forEach(id => setState_(s_(id, 40), "やりかけ", name, level));
       return;
