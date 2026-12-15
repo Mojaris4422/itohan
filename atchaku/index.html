@@ -126,7 +126,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ブラウザの保存名（ポータル内でツールごとにかぶらないように）。保存するのは最後に選んだ種類だけ
-const KEY='assaku-dx-v1';
+const KEY='atchaku-dx-v1';
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')||{}}catch(_){return {}}};
 const save=st=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(_){}};
 
