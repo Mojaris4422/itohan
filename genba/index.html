@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>上がり報告｜伊藤班電工ツールポータル</title>
+<title>現場ボード｜伊藤班電工ツールポータル</title>
 <meta name="theme-color" content="#1f6f54">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
@@ -144,14 +144,14 @@ footer button{border:0;background:none;color:var(--sub);text-decoration:underlin
 </head>
 <body>
 <header><div class="wrap">
-  <h1>✅ 上がり報告<small>現場別やることリストと今日の報告</small></h1>
+  <h1>📋 現場ボード<small>現場別やることリストと上がり報告</small></h1>
   <a class="back" href="../">‹ ポータル</a>
 </div></header>
 
 <main class="wrap">
   <form class="gate" id="gate" hidden>
     <div class="lock">🔒</div>
-    <h2>伊藤班 現場ツール</h2>
+    <h2>伊藤班 現場ボード</h2>
     <p>班の合言葉を入れてください</p>
     <input id="gatePass" type="password" autocomplete="current-password" enterkeyhint="go" aria-label="合言葉">
     <button type="submit" id="gateGo">開く</button>
@@ -190,10 +190,10 @@ footer button{border:0;background:none;color:var(--sub);text-decoration:underlin
 
 <script>
 // ===== 設定 =====
-// 送り先：agari/gas/Code.gs をウェブアプリとして公開したURL（…/exec）。空ならこのスマホの中だけで動く
+// 送り先：genba/gas/Code.gs をウェブアプリとして公開したURL（…/exec）。空ならこのスマホの中だけで動く
 const API_URL = "";
 // ブラウザの保存名（ポータル内でツールごとにかぶらないように）。合言葉は鍵つきツール共通で itohan-pass-v1
-const KEY = "agari-v1";
+const KEY = "genba-board-v1";
 const PASS_KEY = "itohan-pass-v1";
 const STATUS = ["予定どおり終わった", "やり残しあり", "材料待ち", "段取り待ち", "雨・中止"];
 const STATES = [["未", "未"], ["やりかけ", "途中"], ["材料待ち", "材料"], ["段取り待ち", "段取"], ["確認待ち", "確認"]];
