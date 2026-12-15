@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>圧着maniaDX｜伊藤班電工ツールポータル</title>
+<meta name="theme-color" content="#c2571a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f5,#15110e);--card:light-dark(#fff,#211b17);--ink:light-dark(#1d1713,#f3ece6);--sub:light-dark(#6b5f56,#b3a69b);--line:light-dark(#e6ddd5,#3a302a);--cu:#c2571a;--cu2:light-dark(#fbe9dd,#3a2416);--ok:light-dark(#17803d,#4fd27f);--warn:light-dark(#a35a00,#ffb547);--ng:light-dark(#b3261e,#ff7b72)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--cu);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px 48px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--cu);color:#fff}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px 16px}
+h1{font-size:26px;line-height:1.1;margin:0;font-weight:900}
+h1 small{display:block;font-size:13px;font-weight:500;opacity:.9;margin-top:4px}
+.back{flex:none;color:#fff;text-decoration:none;font-weight:700;font-size:14px;border:1px solid rgb(255 255 255/.6);border-radius:999px;padding:8px 14px;min-height:40px;display:inline-flex;align-items:center}
+</style>
+<header><div class="wrap">
+  <h1>圧着maniaDX<small>ニチフの抱合範囲表ベース</small></h1>
+  <a class="back" href="../">‹ ポータル</a>
+</div></header>
+
+<style>
+.kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}
+.kinds button{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:10px 8px;min-height:56px;font-weight:700;line-height:1.25}
+.kinds button small{display:block;font-weight:500;font-size:13px;color:var(--sub)}
+.kinds button[aria-pressed=true]{border-color:var(--cu);background:var(--cu2)}
+.kinds button:disabled{opacity:.45;cursor:default}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto 76px 40px;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.row label{font-size:13px;color:var(--sub);display:block}
+.row input{width:100%;font-size:20px;font-weight:700;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:48px;text-align:right}
+.unit{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;align-self:end}
+.unit button{border:0;background:var(--bg);padding:0 10px;min-height:48px;min-width:44px;font-weight:700}
+.unit button[aria-pressed=true]{background:var(--cu);color:#fff}
+.chips{display:flex;gap:6px;align-self:end}
+.chips button{flex:1;border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:48px;font-weight:700;font-size:17px}
+.chips button[aria-pressed=true]{background:var(--cu);color:#fff;border-color:var(--cu)}
+.del{border:0;background:none;color:var(--sub);font-size:22px;min-height:44px;align-self:end}
+.del:disabled{visibility:hidden}
+.x{align-self:end;padding-bottom:12px;color:var(--sub);font-size:13px;text-align:center}
+.cnt input{text-align:center}
+#add{width:100%;margin-top:10px;border:2px dashed var(--line);background:none;border-radius:12px;min-height:48px;font-weight:700;color:var(--sub)}
+#go{width:100%;margin-top:14px;border:0;background:var(--cu);color:#fff;border-radius:14px;min-height:60px;font-size:22px;font-weight:900;letter-spacing:.1em}
+#go:disabled{opacity:.4}
+.soon{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;color:var(--sub)}
+</style>
+<main class="wrap">
+  <div class="kinds" id="kinds"></div>
+  <div id="form">
+    <div class="rows" id="rows"></div>
+    <button id="add" type="button">＋ 電線を追加</button>
+    <button id="go" type="button">圧着</button>
+  </div>
+
+<style>
+#result{margin-top:18px}
+.res{background:var(--card);border:2px solid var(--cu);border-radius:16px;padding:16px}
+.res .sum{font-size:14px;color:var(--sub)}
+.res .big{font-size:44px;font-weight:900;line-height:1.05;margin:6px 0 2px}
+.res .big small{font-size:18px;font-weight:700;margin-left:6px}
+.res .also{font-size:15px;margin:4px 0 0}
+.tool{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:6px 12px;border-radius:999px;background:var(--bg);border:1px solid var(--line);font-weight:700;font-size:15px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.note{margin:10px 0 0;padding:8px 10px;border-radius:8px;font-size:14px}
+.note.w{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+.note.n{background:color-mix(in srgb,var(--ng) 14%,transparent);color:var(--ng)}
+.calc{font-size:13px;color:var(--sub);margin-top:10px;overflow-wrap:anywhere}
+</style>
+  <div id="result" aria-live="polite"></div>
+
+<style>
+.tbl{margin-top:22px}
+.tbl h2{font-size:18px;margin:0 0 8px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--sub);font-weight:700;background:var(--bg)}
+td.n{font-variant-numeric:tabular-nums}
+tr.hit td{background:var(--cu2);font-weight:700}
+tr.hit td:first-child{box-shadow:inset 4px 0 var(--cu)}
+.cap{font-size:13px;color:var(--sub);margin:8px 0 0}
+</style>
+  <section class="tbl" id="tbl"></section>
+<style>
+.only{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
+.only h2{font-size:16px;margin:0 0 8px;color:var(--sub)}
+.only div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.only button{border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:52px;font-weight:700;font-size:14px;line-height:1.25;padding:6px}
+</style>
+  <section class="only"><h2>表だけ見る</h2><div id="onlyBtns"></div></section>
+</main>
+
+<style>
+dialog{border:0;padding:0;width:min(640px,100%);max-width:100%;max-height:100%;height:100%;margin:0 auto;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.4)}
+.dh{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--cu);color:#fff;z-index:1}
+.dh h2{margin:0;font-size:20px}
+.dh button{border:0;background:#fff;color:var(--cu);border-radius:999px;min-height:44px;padding:0 16px;font-weight:700}
+.db{padding:16px 16px 40px}
+details{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+summary{padding:14px 16px;font-weight:700;cursor:pointer;min-height:48px}
+details table{border-radius:0}
+details .cap{padding:0 12px 12px}
+</style>
+<dialog id="dlg">
+  <div class="dh"><h2 id="dlgTitle">適合表</h2><button type="button" id="closeTables">閉じる</button></div>
+  <div class="db" id="allTables"></div>
+</dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ブラウザの保存名（ポータル内でツールごとにかぶらないように）。保存するのは最後に選んだ種類だけ
+const KEY='assaku-dx-v1';
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')||{}}catch(_){return {}}};
+const save=st=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(_){}};
+
+// ニチフ 裸圧着端子 R形 / Pスリーブ / Bスリーブ 電線抱合範囲（より線 mm²）
+const PB=[['1.25',0.25,1.65],['2',1.04,2.63],['5.5',2.63,6.64],['8',6.64,10.52],['14',10.52,16.78],['22',16.78,26.66],['38',26.66,42.42],['60',42.42,60.57],['70',60.57,76.28],['80',76.28,96.3],['100',96.3,117.2],['150',117.2,152.05],['200',152.05,192.6],['250',192.6,242.27],['325',242.27,325]];
+// T形コネクタ：表記の数字 sq までが適合。圧縮回数 T7〜T122 ニチフ、T154・T190 大同端子、T240以上は未入力
+const TT=[[7,2],[11,2],[16,2],[20,1],[26,1],[44,1],[60,2],[76,2],[98,2],[122,2],[154,3],[190,3],[240,null],[288,null],[365,null],[450,null],[560,null],[700,null]].map(([n,c],i,arr)=>['T'+n,i?arr[i-1][0]:0,n,c]);
+// スリムを頼める裸圧着端子（たかちゃんのメモ）
+const SLIM={'5.5':['5.5-5S'],'8':['8-5S','8-6S'],'14':['14-5S','14-6S','14-8S']};
+// ニチフ CE形 閉端接続子 電線抱合範囲（mm²）
+const CE=[['CE1',0.5,1.75],['CE2',1.0,3.0],['CE5',2.5,6.0],['CE8',4.0,9.0]];
+// リングスリーブ（JIS C 2806）：換算 1.6mm=2sq・2.0mm=3.5sq・2.6mm=5.5sq の合計で判定
+const EQ={'1.6':2,'2.0':3.5,'2':3.5,'2.6':5.5};
+const RING=[['○',0,4.75,'1.6×2（＋0.75sq 1本まで）'],['小',0,8,'1.6×3〜4／2.0×2／2.0×1＋1.6×1〜2'],['中',8,14,'1.6×5〜6／2.0×3〜4／2.6×2／2.0×1＋1.6×3〜5／2.0×2＋1.6×1〜3／2.0×3＋1.6×1／2.6×1＋1.6×1〜3／2.6×1＋2.0×1〜2／2.6×2＋1.6×1／2.6×1＋2.0×1＋1.6×1〜2'],['大',14,17.5,'1.6×7／2.0×5／2.6×3 など']];
+
+const TOOL={red:['#d62828','圧着工具 裸圧着端子・スリーブ用（赤）'],yel:['#f2c200','リングスリーブ用圧着工具（黄）'],ce:['#2a6fdb','圧着工具 閉端接続子用（青）'],press:['#555','油圧式圧着工具＋ダイス'],t:['#555','手動油圧式圧着工具']};
+
+const KINDS=[
+ {id:'pb',name:'裸圧着端子',sub:'P・Bスリーブ'},
+ {id:'ce',name:'CE',sub:'閉端接続子'},
+ {id:'ring',name:'リングスリーブ',sub:'E形 小・中・大'},
+ {id:'t',name:'T型コネクタ',sub:'圧縮回数つき'}
+];
+
+let kind='pb';
+let rows=[];
+const newRow=()=>({v:'',u:'mm',n:1});
+
+const area=r=>r.u==='mm'?Math.PI/4*(+r.v)**2:+r.v;
+const f2=x=>(Math.round(x*100)/100).toFixed(2);
+
+function renderKinds(){
+  $('#kinds').innerHTML=KINDS.map(k=>`<button type="button" data-k="${k.id}" aria-pressed="${k.id===kind}" ${k.off?'disabled':''}>${k.name}<small>${k.sub}</small></button>`).join('');
+}
+function renderRows(){
+  const one=rows.length===1;
+  $('#rows').innerHTML=rows.map((r,i)=>`<div class="row" data-i="${i}">
+      <div><label for="v${i}">太さ</label><input id="v${i}" class="v" inputmode="decimal" placeholder="例 2.0" value="${esc(r.v)}"></div>
+      <div class="unit">${[['mm','mm'],['sq','sq']].map(([u,t])=>`<button type="button" data-u="${u}" aria-pressed="${r.u===u}">${t}</button>`).join('')}</div>
+      <div class="cnt"><label for="n${i}">本数</label><input id="n${i}" class="n" inputmode="numeric" pattern="[0-9]*" value="${r.n}"></div>
+      <button type="button" class="del" aria-label="この行を消す" ${one?'disabled':''}>×</button></div>`).join('');
+}
+
+function pbTable(hit){
+  return `<table><thead><tr><th>サイズ</th><th>抱合範囲 mm²</th><th>工具</th></tr></thead><tbody>${PB.map(([s,a,b])=>`<tr class="${hit&&hit.includes(s)?'hit':''}"><td><b>${s}</b></td><td class="n">${a} 〜 ${b}</td><td>${+s>=60?'油圧式':'赤'}</td></tr>`).join('')}</tbody></table>
+  <p class="cap">裸圧着端子（R形など）・Pスリーブ・Bスリーブは同じ範囲。60以上は油圧式圧着工具＋ダイス、それ以下は圧着工具 裸圧着端子・スリーブ用（赤）。</p>`;
+}
+function slimTable(hit){
+  return `<table><thead><tr><th>サイズ</th><th>スリムを頼める端子</th></tr></thead><tbody>${Object.entries(SLIM).map(([k,v])=>`<tr class="${hit&&hit.includes(k)?'hit':''}"><td><b>${k}</b></td><td>${v.join('　')}</td></tr>`).join('')}</tbody></table>
+  <p class="cap">主要なものだけのメモ。後ろの数字はネジ径（5S＝M5 用のスリム）。</p>`;
+}
+function ceTable(hit){
+  return `<table><thead><tr><th>サイズ</th><th>抱合範囲 mm²</th></tr></thead><tbody>${CE.map(([s,a,b])=>`<tr class="${hit&&hit.includes(s)?'hit':''}"><td><b>${s}</b></td><td class="n">${a} 〜 ${b}</td></tr>`).join('')}</tbody></table>
+  <p class="cap">圧着工具 閉端接続子用（青）。範囲が重なっているので、入るうち一番小さいのを選ぶ。細い線と太い線を混ぜるときは、細い方の素線径が太い方の半分以上が目安。</p>`;
+}
+function ringTable(hit){
+  return `<table><thead><tr><th>刻印</th><th>換算合計 sq</th><th>組み合わせ（JIS）</th></tr></thead><tbody>${RING.map(([m,a,b,c])=>`<tr class="${hit===m?'hit':''}"><td><b>${m}</b></td><td class="n">${a?a+' 超':''}〜 ${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>
+  <p class="cap">換算は 1.6mm＝2sq、2.0mm＝3.5sq、2.6mm＝5.5sq。○と小は同じ小スリーブ。2.6mm が入ったら中から。7本以上は大。リングスリーブ用圧着工具（黄）。</p>`;
+}
+function tTable(hit){
+  return `<table><thead><tr><th>コネクタ・ダイス</th><th>合計 sq</th><th>圧縮回数</th></tr></thead><tbody>${TT.map(([s,a,b,n])=>`<tr class="${hit&&hit.includes(s)?'hit':''}"><td><b>${s}</b></td><td class="n">〜 ${b}</td><td><b>${n?n+'回':'—'}</b></td></tr>`).join('')}</tbody></table>
+  <p class="cap">表記の数字 sq までが適合範囲。幹線と分岐を全部足して選ぶ。ダイスはコネクタと同じ名前、手動油圧式圧着工具。圧縮回数は T7〜T122 がニチフ、T154・T190 が大同端子の表。T240 以上の回数は未入力。</p>`;
+}
+function renderTable(hit){
+  if(kind==='pb'){$('#tbl').innerHTML=`<h2>裸圧着端子・P・Bスリーブ 適合表</h2>${pbTable(hit)}<h2 style="margin-top:20px">スリムサイズ</h2>${slimTable(hit)}`;return}
+  const t=kind==='ce'?['CE（閉端接続子）',ceTable(hit)]:kind==='t'?['T型コネクタ',tTable(hit)]:['リングスリーブ',ringTable(hit)];
+  $('#tbl').innerHTML=`<h2>${t[0]} 適合表</h2>${t[1]}`;
+}
+
+function chip(k){return `<span class="tool"><span class="dot" style="background:${TOOL[k][0]}"></span>${TOOL[k][1]}</span>`}
+
+function crimp(){
+  const R=$('#result');
+  if(kind==='ring'){
+    const valid=rows.filter(r=>+r.v>0&&(parseInt(r.n)||0)>0);
+    if(!valid.length){R.innerHTML=`<div class="res"><p class="note n">太さを入れてね。</p></div>`;return}
+    let S=0,N=0,big=false,thick=false;const parts=[],warn=[];
+    valid.forEach(r=>{const n=parseInt(r.n);let e;
+      if(r.u==='mm'){e=EQ[String(+r.v===2?'2.0':r.v)];if(e==null){e=Math.PI/4*(+r.v)**2;warn.push(`${r.v}mm は表にない太さだから、実際の断面積で計算したよ。`)}if(+r.v>=2.6)big=true;if(+r.v>1.6)thick=true}
+      else{e=+r.v;if(e>=5.5)big=true;if(e>2)thick=true}
+      S+=e*n;N+=n;parts.push(`${r.v}${r.u}(${e})×${n}`)});
+    let m=null;
+    if(N<2)warn.push('リングスリーブは2本以上で使うよ。');
+    else if(S<=4.75&&!thick)m='○';
+    else if(S<=8&&!big&&N<=4)m='小';
+    else if(S<=14&&N<=6)m='中';
+    else if(S<=17.5&&N<=7)m='大';
+    let html=`<div class="res"><div class="sum">換算合計</div><div class="big">${f2(S)}<small>sq</small></div>`;
+    if(m)html+=`<div class="sum" style="margin-top:10px">使うのは</div><div class="big">${m==='○'?'小':m}<small>刻印 ${m}</small></div>${chip('yel')}`;
+    else if(N>=2)html+=`<p class="note n">大の範囲を超えてる。リングスリーブは無理だから、差込コネクタか別の方法で。</p>`;
+    if(m&&m!=='○'){const row=RING.find(x=>x[0]===m);if(row[2]-S<=0.5)warn.push(`${m}の上限 ${row[2]} ぎりぎり。`)}
+    warn.forEach(w=>html+=`<p class="note w">${esc(w)}</p>`);
+    html+=`<div class="calc">${parts.map(esc).join(' ＋ ')}</div></div>`;
+    R.innerHTML=html;renderTable(m);R.scrollIntoView({behavior:'smooth',block:'start'});return;
+  }
+  const valid=rows.filter(r=>+r.v>0&&(parseInt(r.n)||0)>0);
+  if(!valid.length){R.innerHTML=`<div class="res"><p class="note n">太さを入れてね。</p></div>`;return}
+  let S=0;const parts=[];const warn=[];
+  valid.forEach(r=>{const a=area(r),n=parseInt(r.n);S+=a*n;parts.push(`${r.v}${r.u==='mm'?'mm':'sq'}(${f2(a)})×${n}`);if(r.u==='mm'&&+r.v>6)warn.push(`${r.v}mm の単線？ sq の入れ間違いじゃない？`)});
+  const T=kind==='pb'?PB:kind==='t'?TT:CE;
+  let fits=T.filter(([,a,b])=>S>=a&&S<=b).map(([s])=>s);
+  if(kind==='t'){const t=T.find(x=>S<=x[2]);fits=t?[t[0]]:[]}
+  let html=`<div class="res"><div class="sum">合計断面積</div><div class="big">${f2(S)}<small>mm²</small></div>`;
+  if(fits.length){
+    const best=fits[0],row=T.find(t=>t[0]===best);
+    html+=`<div class="sum" style="margin-top:10px">使うのは</div><div class="big">${best}</div>`;
+    if(kind==='t')html+=`<p class="also">ダイス <b>${best}</b>　圧縮 <b style="font-size:24px">${row[3]?row[3]+'回':'回数は表で確認'}</b></p>`;
+    if(fits.length>1)html+=`<p class="also">${fits.slice(1).join('・')} も範囲内${kind==='pb'?'（ちょうど境目）':''}</p>`;
+    if(kind!=='t'&&row[2]-S<(row[2]-row[1])*0.05&&fits.length===1)warn.push(`上限 ${row[2]} ぎりぎり。入りにくかったら一つ上で。`);
+    if(kind==='pb'&&SLIM[best])html+=`<p class="also">スリムあり：<b>${SLIM[best].join('　')}</b></p>`;
+    html+=kind==='pb'?chip(+best>=60?'press':'red'):kind==='t'?chip('t'):chip('ce');
+  }else{
+    const lo=T[0][1],hi=T[T.length-1][2];
+    html+=`<p class="note n">${S<lo?`細すぎて ${T[0][0]} の範囲（${lo}〜）に届かない。`:kind==='ce'?`CE8 の上限 9.0 を超えてる。Pスリーブ＋絶縁処理か、T型で。`:`表の上限 ${hi} を超えてる。`}</p>`;
+  }
+  warn.forEach(w=>html+=`<p class="note w">${esc(w)}</p>`);
+  html+=`<div class="calc">${parts.map(esc).join(' ＋ ')}</div></div>`;
+  R.innerHTML=html;renderTable(fits);R.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function setKind(k){kind=k;rows=[newRow()];$('#result').innerHTML='';renderKinds();renderRows();renderTable();save({kind:k})}
+
+$('#kinds').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b&&!b.disabled)setKind(b.dataset.k)});
+$('#rows').addEventListener('click',e=>{
+  const row=e.target.closest('.row');if(!row)return;const i=+row.dataset.i;
+  const u=e.target.closest('[data-u]'),d=e.target.closest('[data-d]');
+  if(u){rows[i].u=u.dataset.u;row.querySelectorAll('[data-u]').forEach(x=>x.setAttribute('aria-pressed',x===u))}
+  else if(d){rows[i].d=d.dataset.d;row.querySelectorAll('[data-d]').forEach(x=>x.setAttribute('aria-pressed',x===d))}
+  else if(e.target.closest('.del')&&rows.length>1){rows.splice(i,1);renderRows()}
+});
+$('#rows').addEventListener('input',e=>{
+  const row=e.target.closest('.row');if(!row)return;const i=+row.dataset.i;
+  const t=e.target;
+  if(t.classList.contains('v')){t.value=t.value.replace(/[０-９．]/g,c=>c==='．'?'.':String.fromCharCode(c.charCodeAt(0)-65248)).replace(/[^0-9.]/g,'');rows[i].v=t.value}
+  if(t.classList.contains('n')){t.value=t.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'');rows[i].n=t.value}
+});
+// タップしたら中身を全選択（そのまま打てば上書き）
+$('#rows').addEventListener('focusin',e=>{const t=e.target;if(t.tagName==='INPUT')setTimeout(()=>{try{t.setSelectionRange(0,t.value.length)}catch(_){t.select()}},0)});
+$('#rows').addEventListener('mouseup',e=>{if(e.target.tagName==='INPUT')e.preventDefault()});
+$('#rows').addEventListener('focusout',e=>{const t=e.target;if(t.classList&&t.classList.contains('n')&&!t.value){t.value='1';rows[+t.closest('.row').dataset.i].n=1}});
+$('#rows').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();crimp()}});
+$('#add').addEventListener('click',()=>{rows.push(newRow());renderRows();const ins=$('#rows').querySelectorAll('.row:last-child input');const f=ins[0];if(f)f.focus()});
+$('#go').addEventListener('click',crimp);
+
+const ONLY=[['裸圧着端子・P・B',()=>pbTable()],['CE',()=>ceTable()],['リングスリーブ',()=>ringTable()],['T型コネクタ',()=>tTable()],['スリムサイズ',()=>slimTable()]];
+$('#onlyBtns').innerHTML=ONLY.map(([h],i)=>`<button type="button" data-t="${i}">${h}</button>`).join('');
+const dlg=$('#dlg');
+$('#onlyBtns').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const [h,f]=ONLY[+b.dataset.t];$('#dlgTitle').textContent=h;$('#allTables').innerHTML=f();try{dlg.showModal()}catch(_){dlg.setAttribute('open','')}});
+$('#closeTables').addEventListener('click',()=>dlg.close());
+
+const last=load().kind;
+setKind(KINDS.some(k=>k.id===last)?last:'pb');
+}
+</script>
+</body>
+</html>
