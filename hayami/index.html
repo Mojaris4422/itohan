@@ -79,6 +79,10 @@
   .kdel{border:0;background:none;font-size:20px;color:var(--sub);min-height:44px}
   .kdel:disabled{visibility:hidden}
   .kadd{width:100%;margin-top:8px;border:2px dashed var(--line);background:none;border-radius:10px;min-height:46px;font-weight:700;color:var(--sub)}
+.ordopt{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:12px;font-weight:700;font-size:15px}
+  .ordopt input#ordSpare{width:56px;font-size:18px;font-weight:700;text-align:center;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin:0 4px}
+  .sdchk{display:flex;align-items:center;gap:6px}
+  .sdchk input{width:22px;height:22px}
   footer{text-align:center;font-size:11px;color:var(--sub);padding:0 16px 30px}
 </style>
 </head>
@@ -330,7 +334,7 @@ function cablerBody(){
   return `<div id="cbRows" class="krows">${cbRowsHTML()}</div>
   <button type="button" class="go" id="cbGo" style="width:100%;margin-top:10px">ケーブラーを選ぶ</button>
   <p class="cap">ケーブラーは1本ずつ。2本以上を1つで抱かせるのはやめて、別々に支持する。</p>
-  <div id="cbRes" aria-live="polite"></div>${cbTable()}`;
+  <div id="cbRes" aria-live="polite"></div>${cbTable()}${ordBody()}`;
 }
 function cablerCalc(){
   const out=$('#cbRes');
@@ -356,6 +360,60 @@ function cablerBind(){
     if(e.target.classList.contains('kc')){cbState.rows[i].c=e.target.value;cbState.rows[i].s='';box.innerHTML=cbRowsHTML()}
     if(e.target.classList.contains('ks'))cbState.rows[i].s=e.target.value});
   $('#cbGo').addEventListener('click',cablerCalc);
+  ordBind();
+}
+
+
+// ===== ケーブラー 発注リスト =====
+let ordState={rows:[{c:'cvt',s:'',n:''}],spare:2,sd:false};
+function ordRowsHTML(){
+  return ordState.rows.map((r,i)=>{const C=CABLES.find(x=>x.id===r.c)||CABLES[0];return `<div class="krow ordrow" data-i="${i}" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 58px auto 32px">
+    <select class="kc">${CABLES.map(c=>`<option value="${c.id}" ${c.id===r.c?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+    <select class="ks"><option value="">sq</option>${C.rows.map(([a])=>`<option ${String(a)===String(r.s)?'selected':''}>${a}</option>`).join('')}</select>
+    <input class="kn" inputmode="numeric" placeholder="0" value="${esc(r.n)}" aria-label="支持箇所の数"><span class="kx">か所</span>
+    <button type="button" class="kdel" ${ordState.rows.length<2?'disabled':''} aria-label="消す">×</button></div>`}).join('');
+}
+function ordBody(){
+  return `<h3 style="font-size:15px;margin:22px 0 4px">発注リストを作る</h3>
+  <p class="cap" style="margin:0 0 8px">ケーブルごとに支持する箇所の数を入れると、品番ごとにまとめた発注リストが出る。</p>
+  <div id="ordRows" class="krows" style="margin-top:0">${ordRowsHTML()}</div>
+  <button type="button" class="kadd" id="ordAdd">＋ ケーブルを追加</button>
+  <div class="ordopt"><label>予備 <input id="ordSpare" inputmode="numeric" value="${ordState.spare}">個ずつ</label>
+  <label class="sdchk"><input type="checkbox" id="ordSd" ${ordState.sd?'checked':''}> 屋外用（SD）</label></div>
+  <div id="ordOut"></div>`;
+}
+function ordRender(){
+  const out=$('#ordOut'); if(!out)return;
+  const tot={}, bad=[];
+  ordState.rows.forEach(r=>{const n=parseInt(r.n)||0;if(!r.s||!n)return;const d=cableOD(r.c,r.s),p=cbPick(d);
+    const label=`${CABLES.find(c=>c.id===r.c).name} ${r.s}sq`;
+    if(!p.k.length){bad.push(`${label}（${d}mm）は入る品番がない`);return}
+    const k=p.k[p.k.length-1];(tot[k]=tot[k]||{n:0,from:[]}).n+=n;tot[k].from.push(`${label}×${n}`)});
+  const ks=KB.map(x=>x[0]).filter(k=>tot[k]);
+  if(!ks.length&&!bad.length){out.innerHTML='';return}
+  const sp=parseInt(ordState.spare)||0, code=k=>(ordState.sd?'SD-':'')+k+'-1A';
+  const text=ks.map(k=>`ネグロス ケーブラー ${code(k)}　${tot[k].n+sp}個`).join('\n');
+  out.innerHTML=`<div class="res">
+    ${ks.map(k=>`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><b style="font-size:20px">${code(k)}</b><b style="font-size:24px">${tot[k].n+sp}<small style="font-size:14px">個</small></b></div><div class="row" style="margin-top:2px">${esc(tot[k].from.join('、'))}${sp?`＋予備${sp}`:''}</div>`).join('')}
+    ${bad.map(b=>`<p class="note">${esc(b)}</p>`).join('')}
+    ${ks.length?`<textarea id="ordText" readonly rows="${ks.length+1}" style="width:100%;margin-top:12px;font:inherit;font-size:14px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)">${esc(text)}</textarea>
+    <button type="button" class="go" id="ordCopy" style="width:100%;margin-top:8px">コピー</button>`:''}
+    <p class="cap">境目の外径は大きい方の品番にしている。箱の入数（5個・10個）は発注のときに確認して。</p></div>`;
+}
+function ordBind(){
+  const box=$('#ordRows');
+  box.addEventListener('change',e=>{const r=e.target.closest('.ordrow');if(!r)return;const i=+r.dataset.i;
+    if(e.target.classList.contains('kc')){ordState.rows[i].c=e.target.value;ordState.rows[i].s='';box.innerHTML=ordRowsHTML()}
+    if(e.target.classList.contains('ks'))ordState.rows[i].s=e.target.value;ordRender()});
+  box.addEventListener('input',e=>{if(!e.target.classList.contains('kn'))return;e.target.value=e.target.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'');ordState.rows[+e.target.closest('.ordrow').dataset.i].n=e.target.value;ordRender()});
+  box.addEventListener('click',e=>{const d=e.target.closest('.kdel');if(d&&ordState.rows.length>1){ordState.rows.splice(+d.closest('.ordrow').dataset.i,1);box.innerHTML=ordRowsHTML();ordRender()}});
+  $('#ordAdd').addEventListener('click',()=>{ordState.rows.push({c:ordState.rows[ordState.rows.length-1].c,s:'',n:''});box.innerHTML=ordRowsHTML()});
+  $('#ordSpare').addEventListener('input',e=>{e.target.value=e.target.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'');ordState.spare=e.target.value;ordRender()});
+  $('#ordSd').addEventListener('change',e=>{ordState.sd=e.target.checked;ordRender()});
+  $('#ordOut').addEventListener('click',async e=>{if(!e.target.closest('#ordCopy'))return;const t=$('#ordText');
+    try{await navigator.clipboard.writeText(t.value)}catch(_){t.select();document.execCommand('copy')}
+    e.target.textContent='コピーした';setTimeout(()=>{e.target.textContent='コピー'},1500)});
+  ordRender();
 }
 
 // ===== 早見表の一覧。足すときはここに1件足す（body が無いものは「準備中」）=====
@@ -365,7 +423,7 @@ const TABLES=[
   {id:'pipe',cat:'配管・スリーブ',name:'管・スリーブの外径',desc:'VE・VP・VU・PF・CD・鋼管・紙ボイド・FEP の呼びと外径',kw:'管 外径 外形 内径 呼び スリーブ PF CD VE VP VU 鋼管 E C G ねじなし 薄鋼 厚鋼 紙ボイド ボイド スリーブ 富士ボイド フジボイド 北海ボイド ホッカイボイド FEP エフレックス スーパーエフレックス',body:pipeBody,bind:pipeBind},
   {id:'kan',cat:'配管・スリーブ',name:'ケーブル外径・管サイズ選定',tags:['管理向け'],desc:'CVT・FPT・CV・高圧CVTの仕上外径と、占積率32%/48%・1.5倍で選ぶ管のサイズ',kw:'ケーブル 仕上外径 外径 CVT FPT FP 耐火 CV 3C 4C 高圧 6600V 管 サイズ 選定 占積率 線積率 32% 48% 1.5倍 外接円 スリーブ 通るか',body:kanBody,bind:kanBind},
   {id:'crimp',cat:'圧着・接続',name:'圧着端子・スリーブの表',desc:'裸圧着端子・P・B、CE、リングスリーブ、T型コネクタ、スリム',kw:'圧着 端子 裸圧着 R形 Pスリーブ Bスリーブ CE 閉端 リングスリーブ T型 Tコネ コネクタ ダイス スリム 抱合範囲 ニチフ',body:crimpBody,bind:crimpBind},
-  {id:'cabler',cat:'支持金具',name:'ケーブラー選定（ネグロス）',desc:'ケーブル外径から K15〜K70 を選ぶ（1本ずつ）。高圧CVTも',kw:'ケーブラー ネグロス 支持金具 ダクター チャンネル K15 K20 K25 K30 K35 K40 K45 K50 K55 K60 K65 K70 CVT ブランチ',body:cablerBody,bind:cablerBind},
+  {id:'cabler',cat:'支持金具',name:'ケーブラー選定（ネグロス）',desc:'ケーブル外径から K15〜K70 を選ぶ（1本ずつ）。支持箇所の数から発注リストも',kw:'ケーブラー ネグロス 支持金具 ダクター チャンネル K15 K20 K25 K30 K35 K40 K45 K50 K55 K60 K65 K70 CVT ブランチ',body:cablerBody,bind:cablerBind},
   {id:'negros',cat:'支持金具',name:'ネグロス支持金具の対応表',desc:'ケーブル・管と支持金具の組み合わせ',kw:'ネグロス 支持金具 サドル クリップ'},
 ];
 
