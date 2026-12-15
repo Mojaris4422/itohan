@@ -102,6 +102,13 @@ function apply_(op) {
     case "done": return setState_(s_(op.id, 40), "済", name);
     case "undo": return setState_(s_(op.id, 40), "未", name);
     case "del":  return setState_(s_(op.id, 40), "消", name);
+    case "edit": {
+      const sh = sheet_("todo");
+      const row = findTodo_(sh, s_(op.id, 40));
+      const text = s_(op.text, 120);
+      if (row && text) sh.getRange(row, 3).setValue(text);
+      return;
+    }
     case "urgent": {
       const sh = sheet_("todo");
       const row = findTodo_(sh, s_(op.id, 40));
