@@ -309,7 +309,7 @@ function kanBind(){
 
 // ===== ケーブラー（ネグロス チャンネル用ケーブル支持金具 1段用）=====
 const KB=[['K20',15,20],['K25',20,25],['K30',25,30],['K35',30,35],['K45',40,45]];
-let cbState={rows:[{c:'cvt',s:''},{c:'',s:''}]};
+let cbState={rows:[{c:'cvt',s:''}]};
 function cbPick(D){
   const hit=KB.filter(([,a,b])=>D>=a&&D<=b).map(x=>x[0]);
   if(hit.length)return {k:hit,msg:hit.length>1?'ちょうど境目。きつければ大きい方で。':(KB.find(x=>x[0]===hit[0])[2]-D<=1?'上限ぎりぎり。':'')};
@@ -319,7 +319,7 @@ function cbPick(D){
 }
 function cbRowsHTML(){
   return cbState.rows.map((r,i)=>{const C=CABLES.find(x=>x.id===r.c)||CABLES[0];return `<div class="krow cbrow" data-i="${i}" style="grid-template-columns:44px minmax(0,1.2fr) minmax(0,1fr)">
-    <span class="kx" style="font-weight:700">${i?'2本目':'1本目'}</span>
+    <span class="kx" style="font-weight:700">ケーブル</span>
     <select class="kc">${i?'<option value="">なし</option>':''}${CABLES.map(c=>`<option value="${c.id}" ${c.id===r.c?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
     <select class="ks" ${r.c?'':'disabled'}><option value="">sq</option>${r.c?C.rows.map(([a])=>`<option ${String(a)===String(r.s)?'selected':''}>${a}</option>`).join(''):''}</select></div>`}).join('');
 }
@@ -330,6 +330,7 @@ function cbTable(){
 function cablerBody(){
   return `<div id="cbRows" class="krows">${cbRowsHTML()}</div>
   <button type="button" class="go" id="cbGo" style="width:100%;margin-top:10px">ケーブラーを選ぶ</button>
+  <p class="cap">ケーブラーは1本ずつ。2本以上を1つで抱かせるのはやめて、別々に支持する。</p>
   <div id="cbRes" aria-live="polite"></div>${cbTable()}`;
 }
 function cablerCalc(){
@@ -365,7 +366,7 @@ const TABLES=[
   {id:'pipe',cat:'配管・スリーブ',name:'管・スリーブの外径',desc:'VE・VP・VU・PF・CD・鋼管・紙ボイド・FEP の呼びと外径',kw:'管 外径 外形 内径 呼び スリーブ PF CD VE VP VU 鋼管 E C G ねじなし 薄鋼 厚鋼 紙ボイド ボイド スリーブ 富士ボイド フジボイド 北海ボイド ホッカイボイド FEP エフレックス スーパーエフレックス',body:pipeBody,bind:pipeBind},
   {id:'kan',cat:'配管・スリーブ',name:'ケーブル外径・管サイズ選定',tags:['管理向け'],desc:'CVT・FPT・CV・高圧CVTの仕上外径と、占積率32%/48%・1.5倍で選ぶ管のサイズ',kw:'ケーブル 仕上外径 外径 CVT FPT FP 耐火 CV 3C 4C 高圧 6600V 管 サイズ 選定 占積率 線積率 32% 48% 1.5倍 外接円 スリーブ 通るか',body:kanBody,bind:kanBind},
   {id:'crimp',cat:'圧着・接続',name:'圧着端子・スリーブの表',desc:'裸圧着端子・P・B、CE、リングスリーブ、T型コネクタ、スリム',kw:'圧着 端子 裸圧着 R形 Pスリーブ Bスリーブ CE 閉端 リングスリーブ T型 Tコネ コネクタ ダイス スリム 抱合範囲 ニチフ',body:crimpBody,bind:crimpBind},
-  {id:'cabler',cat:'支持金具',name:'ケーブラー選定（ネグロス）',desc:'ケーブル外径から K20〜K45 を選ぶ。2本抱かせ（ブランチ＋CVT8 など）の目安も',kw:'ケーブラー ネグロス 支持金具 ダクター チャンネル K20 K25 K30 K35 K45 CVT ブランチ 2本',body:cablerBody,bind:cablerBind},
+  {id:'cabler',cat:'支持金具',name:'ケーブラー選定（ネグロス）',desc:'ケーブル外径から K20〜K45 を選ぶ（1本ずつ）',kw:'ケーブラー ネグロス 支持金具 ダクター チャンネル K20 K25 K30 K35 K45 CVT ブランチ',body:cablerBody,bind:cablerBind},
   {id:'negros',cat:'支持金具',name:'ネグロス支持金具の対応表',desc:'ケーブル・管と支持金具の組み合わせ',kw:'ネグロス 支持金具 サドル クリップ'},
 ];
 
