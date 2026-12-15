@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
 <title>上がり報告｜伊藤班電工ツールポータル</title>
 <meta name="theme-color" content="#1f6f54">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f7f4,#101412);--card:light-dark(#fff,#1a201d);--ink:light-dark(#18201c,#eef3ef);--sub:light-dark(#5d6a63,#a5b3ab);--line:light-dark(#dfe5e0,#33403a);--g:#1f6f54;--g2:light-dark(#e3f2ea,#1d3a2e);--warn:light-dark(#9a5b00,#ffb547);--warn2:light-dark(#fff3dc,#3a2c12);--ng:light-dark(#b3261e,#ff7b72);--ng2:light-dark(#fde8e6,#3d1c1a)}
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f4,#101412);--card:light-dark(#fff,#1a201d);--ink:light-dark(#18201c,#eef3ef);--sub:light-dark(#5d6a63,#a5b3ab);--line:light-dark(#dfe5e0,#33403a);--g:#1f6f54;--g2:light-dark(#e3f2ea,#1d3a2e);--warn:light-dark(#9a5b00,#ffb547);--warn2:light-dark(#fff3dc,#3a2c12);--ng:light-dark(#b3261e,#ff7b72);--ng2:light-dark(#fde8e6,#3d1c1a);--blue:light-dark(#2457a6,#7fb0ff);--blue2:light-dark(#e6eefb,#1c2a40);--pur:light-dark(#6b3fa0,#c7a3f5);--pur2:light-dark(#f0e8fa,#2d2140)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--g);outline-offset:2px}
-.wrap{max-width:640px;margin:0 auto;padding:0 14px}
+.wrap{max-width:640px;margin:0 auto;padding:0 12px}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 header{background:var(--g);color:#fff;padding-top:env(safe-area-inset-top)}
@@ -23,8 +25,19 @@ h1{font-size:24px;line-height:1.15;margin:0;font-weight:900}
 h1 small{display:block;font-size:12.5px;font-weight:500;opacity:.9;margin-top:4px}
 .back{flex:none;color:#fff;text-decoration:none;font-weight:700;font-size:14px;border:1px solid rgb(255 255 255/.6);border-radius:999px;padding:8px 14px;min-height:40px;display:inline-flex;align-items:center}
 
+/* 合言葉の画面 */
+.gate{max-width:360px;margin:48px auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 20px;text-align:center}
+.gate .lock{font-size:36px}
+.gate h2{margin:6px 0 2px;font-size:19px;font-weight:900}
+.gate p{margin:0 0 16px;color:var(--sub);font-size:13.5px}
+.gate input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:52px;font-size:19px;text-align:center;letter-spacing:.1em}
+.gate button{width:100%;margin-top:10px;border:0;background:var(--g);color:#fff;border-radius:12px;min-height:52px;font-size:18px;font-weight:900}
+.gate button:disabled{opacity:.5}
+.gate .err{color:var(--ng);font-size:14px;font-weight:700;margin-top:10px;min-height:1.5em}
+
 .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 8px;font-size:13.5px;color:var(--sub)}
 .bar button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;min-height:38px;font-weight:700;color:var(--ink)}
+.boss{font-size:11px;font-weight:900;background:var(--ink);color:var(--bg);border-radius:4px;padding:1px 6px;margin-left:4px;vertical-align:1px}
 .sync{display:flex;align-items:center;gap:6px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--g)}
 .dot.wait{background:var(--warn)}.dot.ng{background:var(--ng)}
@@ -36,43 +49,61 @@ h1 small{display:block;font-size:12.5px;font-weight:500;opacity:.9;margin-top:4p
 .sites button[aria-pressed=true]{border-color:var(--g);background:var(--g);color:#fff}
 .sites .plus{border-style:dashed;color:var(--sub)}
 
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
-.card h2{margin:0 0 10px;font-size:17px;font-weight:900;display:flex;align-items:baseline;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.card h2{margin:0 0 8px;font-size:17px;font-weight:900;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .card h2 small{font-size:12.5px;color:var(--sub);font-weight:500}
+.card h2 .sp{flex:1}
+.card h2 button{border:1px solid var(--line);background:var(--bg);border-radius:999px;min-height:36px;padding:0 12px;font-size:13px;font-weight:700}
+.card h2 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .empty{color:var(--sub);font-size:14px;padding:6px 2px}
 .note{background:var(--warn2);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13.5px;margin:10px 0}
+.hint{font-size:12px;color:var(--sub);margin-top:6px}
 
-.addrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;margin-bottom:10px}
-.addrow input{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:48px;font-size:16px}
-.addrow button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:48px;padding:0 12px;font-weight:700}
+.addrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;margin-bottom:8px}
+.addrow input{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:6px 10px;min-height:44px;font-size:16px}
+.addrow button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:0 12px;font-weight:700}
 .addrow .urg[aria-pressed=true]{background:var(--ng);border-color:var(--ng);color:#fff}
 .addrow .go{background:var(--g);border-color:var(--g);color:#fff}
 
-.todos{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.todo{display:grid;grid-template-columns:44px minmax(0,1fr) 40px;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:4px 4px 4px 2px}
-.todo.urgent{border-color:var(--ng);background:var(--ng2)}
-.chk{width:44px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center}
-.chk span{width:26px;height:26px;border:2px solid var(--sub);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px}
-.todo.done .chk span{background:var(--g);border-color:var(--g);color:#fff}
-.todo .t{font-weight:700;line-height:1.4;word-break:break-word}
-.todo.done .t{color:var(--sub);text-decoration:line-through;font-weight:500}
-.todo .m{font-size:12px;color:var(--sub);font-weight:500}
-.todo .m b{color:var(--ng);font-weight:700}
-.more{width:40px;height:44px;border:0;background:none;color:var(--sub);font-size:20px}
-.menu{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;padding:2px 4px 6px 48px}
-.menu button{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:40px;padding:0 12px;font-size:14px;font-weight:700}
-.menu .del{color:var(--ng)}
-details.donebox{margin-top:10px}
+/* やることリスト（1件1行に詰める） */
+.todos{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.todo{border:1px solid var(--line);border-radius:9px;background:var(--card)}
+.todo.urgent{border-left:4px solid var(--ng)}
+.todo .row{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:5px 8px;min-height:42px;text-align:left}
+.todo .t{flex:1;line-height:1.35;font-weight:700;font-size:15px;word-break:break-word}
+.mk{flex:none;min-width:38px;height:24px;border-radius:6px;font-size:11.5px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2px solid var(--line);color:var(--sub)}
+.s-やりかけ .mk{background:var(--blue2);border-color:var(--blue);color:var(--blue)}
+.s-材料待ち .mk{background:var(--warn2);border-color:var(--warn);color:var(--warn)}
+.s-段取り待ち .mk{background:var(--pur2);border-color:var(--pur);color:var(--pur)}
+.s-確認待ち{background:light-dark(#fffbea,#2b2614)}
+.s-確認待ち .mk{background:#e8b100;border-color:#e8b100;color:#2a2000}
+.s-済 .mk{background:var(--g);border-color:var(--g);color:#fff}
+.s-済 .t{color:var(--sub);text-decoration:line-through;font-weight:500}
+.rb{flex:none;font-size:11.5px;font-weight:700;color:var(--g);background:var(--g2);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.urgmk{flex:none;font-size:11px;font-weight:900;color:var(--ng)}
+.handle{flex:none;width:44px;height:40px;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--sub);touch-action:none;cursor:grab;border:0;background:none}
+.todo.drag{box-shadow:0 4px 14px rgb(0 0 0/.18);border-color:var(--g);position:relative;z-index:2}
+.panel{padding:2px 8px 10px;display:grid;gap:8px;border-top:1px dashed var(--line)}
+.panel .lbl{font-size:12px;color:var(--sub);font-weight:700;margin-top:6px}
+.sts{display:flex;flex-wrap:wrap;gap:5px}
+.sts button,.acts button{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:40px;padding:0 10px;font-size:14px;font-weight:700}
+.sts button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:5px}
+.acts .ok{background:var(--g);border-color:var(--g);color:#fff}
+.acts .del{color:var(--ng)}
+.meta{font-size:12px;color:var(--sub)}
+details.donebox{margin-top:8px}
 details.donebox summary{color:var(--sub);font-size:14px;font-weight:700;cursor:pointer;min-height:36px;display:flex;align-items:center}
+.tmplbtn{width:100%;margin-top:8px;border:2px dashed var(--line);background:none;border-radius:10px;min-height:44px;font-weight:700;color:var(--sub);font-size:14px}
 
+/* 上がり報告 */
 .q{font-size:13.5px;font-weight:700;color:var(--sub);margin:14px 0 6px}
 .q:first-of-type{margin-top:0}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips button{border:2px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px;min-height:44px;font-weight:700;line-height:1.3;text-align:left}
+.chips button{border:2px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 13px;min-height:42px;font-weight:700;line-height:1.3;text-align:left}
 .chips button[aria-pressed=true]{border-color:var(--g);background:var(--g);color:#fff}
-.chips button.half{border-color:var(--warn);background:var(--warn2);color:var(--warn)}
+.chips button.half{border-color:var(--blue);background:var(--blue2);color:var(--blue)}
 .chips button i{font-style:normal;font-weight:900;margin-right:4px}
-.hint{font-size:12px;color:var(--sub);margin-top:6px}
 .field{display:grid;gap:6px}
 .field input,.field textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:46px;font-size:16px}
 .field textarea{min-height:64px;resize:vertical}
@@ -81,10 +112,10 @@ details.donebox summary{color:var(--sub);font-size:14px;font-weight:700;cursor:p
 .time{display:flex;align-items:center;gap:8px}
 .time input{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:6px 10px;min-height:46px;font-size:18px;font-weight:700}
 .time button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:46px;padding:0 12px;font-weight:700;font-size:14px}
-#send{width:100%;margin-top:16px;border:0;background:var(--g);color:#fff;border-radius:14px;min-height:60px;font-size:20px;font-weight:900;letter-spacing:.06em}
+#send{width:100%;margin-top:16px;border:0;background:var(--g);color:#fff;border-radius:14px;min-height:58px;font-size:20px;font-weight:900;letter-spacing:.06em}
 #send:disabled{opacity:.4}
 .sub2{display:flex;gap:8px;margin-top:8px}
-.sub2 button,.sub2 a{flex:1;border:1px solid var(--line);background:var(--card);border-radius:12px;min-height:48px;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)}
+.sub2 button,.sub2 a{flex:1;border:1px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;font-size:14px;z-index:9;max-width:90vw;text-align:center}
 
 .rep{border-top:1px solid var(--line);padding:10px 0}
@@ -99,11 +130,16 @@ dialog{border:0;border-radius:16px;padding:18px;background:var(--card);color:var
 dialog::backdrop{background:rgb(0 0 0/.45)}
 dialog h3{margin:0 0 4px;font-size:18px}
 dialog p{margin:0 0 10px;font-size:13.5px;color:var(--sub)}
-dialog input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:48px;font-size:17px}
-dialog .btns{display:flex;gap:8px;margin-top:12px}
+dialog input[type=text],dialog input[type=password],dialog input[type=number],dialog input:not([type]){width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:48px;font-size:17px}
+dialog .chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:700;font-size:15px}
+dialog .chk input{width:22px;height:22px}
+dialog .fl{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:var(--sub)}
+dialog .fl input{width:90px!important;text-align:center}
+dialog .btns{display:flex;gap:8px;margin-top:14px}
 dialog .btns button{flex:1;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:700}
 dialog .btns .ok{background:var(--g);color:#fff;border-color:var(--g)}
 footer{text-align:center;font-size:11.5px;color:var(--sub);padding:12px 16px calc(30px + env(safe-area-inset-bottom))}
+footer button{border:0;background:none;color:var(--sub);text-decoration:underline;font-size:12.5px;min-height:40px;padding:0 8px}
 </style>
 </head>
 <body>
@@ -113,15 +149,29 @@ footer{text-align:center;font-size:11.5px;color:var(--sub);padding:12px 16px cal
 </div></header>
 
 <main class="wrap">
-  <div class="bar">
-    <button id="who" type="button"></button>
-    <div class="sync"><span class="dot" id="dot"></span><span id="syncTxt"></span><button id="reload" type="button">更新</button></div>
+  <form class="gate" id="gate" hidden>
+    <div class="lock">🔒</div>
+    <h2>伊藤班 現場ツール</h2>
+    <p>班の合言葉を入れてください</p>
+    <input id="gatePass" type="password" autocomplete="current-password" enterkeyhint="go" aria-label="合言葉">
+    <button type="submit" id="gateGo">開く</button>
+    <div class="err" id="gateErr" role="alert"></div>
+  </form>
+
+  <div id="app" hidden>
+    <div class="bar">
+      <button id="who" type="button"></button>
+      <div class="sync"><span class="dot" id="dot"></span><span id="syncTxt"></span><button id="reload" type="button">更新</button></div>
+    </div>
+    <div class="note" id="noapi" hidden>まだ送り先（スプレッドシート）とつながっていません。いまはこのスマホの中だけで動きます（班長モード扱い）。</div>
+    <div class="sites" id="sites" role="group" aria-label="現場"></div>
+    <div id="main"></div>
   </div>
-  <div class="note" id="noapi" hidden>まだ送り先（スプレッドシート）とつながっていません。いまはこのスマホの中だけで動きます。</div>
-  <div class="sites" id="sites" role="group" aria-label="現場"></div>
-  <div id="main"></div>
 </main>
-<footer>やることリストは班のみんなで共有。報告はスプレッドシート「伊藤班ツールデータベース」に届きます</footer>
+<footer id="foot" hidden>
+  <div>やることリストは班のみんなで共有。報告はスプレッドシートに届きます</div>
+  <button type="button" id="bossBtn"></button>
+</footer>
 
 <dialog id="dlg"><form method="dialog">
   <h3 id="dlgT"></h3><p id="dlgP"></p>
@@ -129,39 +179,70 @@ footer{text-align:center;font-size:11.5px;color:var(--sub);padding:12px 16px cal
   <div class="btns"><button value="cancel" type="submit">やめる</button><button class="ok" value="ok" type="submit">OK</button></div>
 </form></dialog>
 
+<dialog id="siteDlg"><form method="dialog">
+  <h3>現場を足す</h3>
+  <p>班のみんなの画面に出ます。いらなくなった現場はスプレッドシートの「現場リスト」で ×</p>
+  <input id="siteName" autocomplete="off" placeholder="例：〇〇現場" aria-label="現場名">
+  <label class="chk"><input type="checkbox" id="siteTmpl" checked> 躯体のくり返し作業を入れる</label>
+  <label class="fl">仮設照明コンセントの最初の階 <input type="number" id="siteFloor" value="1" min="1" max="99" inputmode="numeric"> F</label>
+  <div class="btns"><button value="cancel" type="submit">やめる</button><button class="ok" value="ok" type="submit">足す</button></div>
+</form></dialog>
+
 <script>
 // ===== 設定 =====
 // 送り先：agari/gas/Code.gs をウェブアプリとして公開したURL（…/exec）。空ならこのスマホの中だけで動く
 const API_URL = "";
-// ブラウザの保存名（ポータル内でツールごとにかぶらないように）
+// ブラウザの保存名（ポータル内でツールごとにかぶらないように）。合言葉は鍵つきツール共通で itohan-pass-v1
 const KEY = "agari-v1";
+const PASS_KEY = "itohan-pass-v1";
 const STATUS = ["予定どおり終わった", "やり残しあり", "材料待ち", "段取り待ち", "雨・中止"];
+const STATES = [["未", "未"], ["やりかけ", "途中"], ["材料待ち", "材料"], ["段取り待ち", "段取"], ["確認待ち", "確認"]];
+const STATE_LABEL = { "未": "", "やりかけ": "途中", "材料待ち": "材料", "段取り待ち": "段取", "確認待ち": "確認", "済": "済" };
+// 躯体のくり返し作業（階：済にすると階が上がる／回：回数と前回の日付が増える）
+const TMPL = [
+  { text: "仮設照明コンセント取付", rep: "階" },
+  { text: "足場仮設コンセント上げ", rep: "回" },
+  { text: "躯体部材バラし", rep: "回" },
+  { text: "ボイド抜き", rep: "回" },
+];
 
 // ===== 保存 =====
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-let st = { name: "", site: "", data: { sites: [], todos: [], reports: [] }, outbox: [], drafts: {}, sync: { at: 0, err: "" } };
+const blank = () => ({ name: "", site: "", data: { sites: [], todos: [], reports: [] }, leader: false, outbox: [], drafts: {}, sync: { at: 0, err: "" } });
+let st = blank();
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) st = Object.assign(st, s); } catch (e) {}
+let pass = { p: "", lp: "" };
+try { pass = Object.assign(pass, JSON.parse(localStorage.getItem(PASS_KEY) || "null") || {}); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const savePass = () => { try { localStorage.setItem(PASS_KEY, JSON.stringify(pass)); } catch (e) {} };
+const isLeader = () => !API_URL || st.leader;
 
 // ===== 画面の状態 =====
-let openMenu = "", newUrgent = false, busy = false;
+let openId = "", sorting = false, newUrgent = false, busy = false;
 
 // ===== 操作（その場で画面に反映して、送り先にもまとめて送る） =====
 function applyLocal(op) {
   const d = st.data, now = Date.now();
   const find = id => d.todos.find(t => t.id === id);
+  const setState = (t, s) => {
+    if (!t) return;
+    if (s === "済" && t.rep) { t.count = (t.count || 0) + 1; t.last = now; if (t.rep === "階") t.floor = (t.floor || 1) + 1; s = "未"; }
+    t.state = s; t.sBy = op.name; t.sAt = now;
+  };
   if (op.a === "site" && !d.sites.includes(op.site)) d.sites.push(op.site);
-  if (op.a === "add") d.todos.push({ id: op.id, site: op.site, text: op.text, urgent: !!op.urgent, done: false, by: op.name, at: now });
-  if (op.a === "done" || op.a === "undo") { const t = find(op.id); if (t) { t.done = op.a === "done"; t.doneBy = op.name; t.doneAt = now; } }
-  if (op.a === "del") d.todos = d.todos.filter(t => t.id !== op.id);
+  if (op.a === "add") d.todos.push({ id: op.id, site: op.site, text: op.text, urgent: !!op.urgent, state: "未", order: op.order,
+    rep: op.rep || "", floor: op.rep === "階" ? (op.floor || 1) : 0, count: 0, last: 0, by: op.name, at: now });
   if (op.a === "edit") { const t = find(op.id); if (t) t.text = op.text; }
+  if (op.a === "state") { const t = find(op.id); if (op.state === "消") d.todos = d.todos.filter(x => x.id !== op.id); else setState(t, op.state); }
   if (op.a === "urgent") { const t = find(op.id); if (t) t.urgent = !!op.urgent; }
+  if (op.a === "order") op.ids.forEach((id, i) => { const t = find(id); if (t) t.order = i + 1; });
   if (op.a === "report") {
-    (op.doneIds || []).forEach(id => { const t = find(id); if (t) { t.done = true; t.doneBy = op.name; t.doneAt = now; } });
+    (op.doneIds || []).forEach(id => setState(find(id), "確認待ち"));
+    (op.partialIds || []).forEach(id => setState(find(id), "やりかけ"));
     d.reports.unshift({ at: now, date: op.date, name: op.name, site: op.site, up: op.up, status: op.status,
-      done: op.doneText, partial: op.partialText, other: op.other, need: op.need, can: op.can, note: op.note });
+      done: op.doneText, partial: op.partialText, other: op.other, need: op.need, can: op.can, zan: op.zan, note: op.note });
   }
 }
 function act(op) {
@@ -172,16 +253,19 @@ function act(op) {
 }
 
 async function flush() {
-  if (!API_URL || busy) return;
+  if (!API_URL || busy || !pass.p) return;
   busy = true; drawSync();
+  const ops = st.outbox.slice();
   try {
-    const ops = st.outbox.slice();
     let r;
-    if (ops.length) r = await fetch(API_URL, { method: "POST", body: JSON.stringify({ ops }) });
-    else r = await fetch(API_URL + "?a=load");
+    if (ops.length) r = await fetch(API_URL, { method: "POST", body: JSON.stringify({ p: pass.p, lp: pass.lp, ops }) });
+    else r = await fetch(`${API_URL}?p=${encodeURIComponent(pass.p)}&lp=${encodeURIComponent(pass.lp)}`);
     const o = await r.json();
+    if (!o.ok && o.err === "pass") { busy = false; return lockOut("合言葉が変わりました。入れ直してください"); }
     if (!o.ok) throw new Error(o.err || "ng");
     st.outbox = st.outbox.slice(ops.length);
+    if (pass.lp && !o.leader) { pass.lp = ""; savePass(); toast("班長の合言葉がちがいます"); }
+    st.leader = !!o.leader;
     st.data = { sites: o.sites || [], todos: o.todos || [], reports: o.reports || [] };
     st.outbox.forEach(applyLocal); // 送っている間に増えた操作をのせ直す
     st.sync = { at: Date.now(), err: "" };
@@ -192,26 +276,74 @@ async function flush() {
   if (API_URL && st.outbox.length && !st.sync.err) flush();
 }
 
+// 合言葉がちがう・変わったとき：このスマホに残っている現場の情報も消して、合言葉の画面に戻す
+function lockOut(msg) {
+  const name = st.name;
+  st = blank(); st.name = name; save();
+  pass = { p: "", lp: "" }; savePass();
+  $("gateErr").textContent = msg || "";
+  render();
+}
+
+// ===== 合言葉の画面 =====
+$("gate").addEventListener("submit", async e => {
+  e.preventDefault();
+  const p = $("gatePass").value.trim(); if (!p) return;
+  $("gateGo").disabled = true; $("gateErr").textContent = "";
+  try {
+    const r = await fetch(`${API_URL}?p=${encodeURIComponent(p)}`);
+    const o = await r.json();
+    if (o.ok) {
+      pass = { p, lp: "" }; savePass();
+      st.leader = false; st.data = { sites: o.sites || [], todos: o.todos || [], reports: o.reports || [] };
+      st.sync = { at: Date.now(), err: "" }; save();
+      $("gatePass").value = "";
+      render();
+      if (!st.name) askName();
+    } else $("gateErr").textContent = o.err === "pass" ? "合言葉がちがいます" : "うまくいきませんでした。もう一度";
+  } catch (err) { $("gateErr").textContent = "つながりません。電波を確かめてください"; }
+  $("gateGo").disabled = false;
+});
+
 // ===== 入力ダイアログ =====
-function ask(title, text, value, placeholder) {
+function ask(title, text, value, placeholder, type) {
   return new Promise(res => {
     const d = $("dlg");
     $("dlgT").textContent = title; $("dlgP").textContent = text || "";
-    const i = $("dlgI"); i.value = value || ""; i.placeholder = placeholder || "";
+    const i = $("dlgI"); i.value = value || ""; i.placeholder = placeholder || ""; i.type = type || "text";
+    i.inputMode = type === "number" ? "numeric" : "";
     d.onclose = () => res(d.returnValue === "ok" ? i.value.trim() : null);
     d.returnValue = ""; d.showModal(); setTimeout(() => i.focus(), 50);
   });
 }
 async function askName() {
-  const v = await ask("名前", "報告とやることリストに出る名前です（例：伊藤）", st.name, "名前");
+  const v = await ask("名前", "報告とやることリストに出る名前です", st.name, "名前");
   if (v) { st.name = v.slice(0, 20); save(); render(); }
 }
-async function addSite() {
-  const v = await ask("現場を足す", "班のみんなの画面に出ます。いらなくなった現場はスプレッドシートの「現場リスト」で ×", "", "例：北浦和");
+async function bossMode() {
+  if (pass.lp) { pass.lp = ""; savePass(); st.leader = false; save(); render(); return toast("班長モードをやめました"); }
+  const v = await ask("班長モード", "班長の合言葉を入れると、済にする・消す・並べ替えができます", "", "", "password");
   if (!v) return;
-  const s = v.slice(0, 30);
-  if (!st.data.sites.includes(s)) act({ a: "site", site: s });
-  st.site = s; save(); render();
+  pass.lp = v; savePass(); await flush();
+  if (st.leader) toast("班長モードになりました");
+}
+function addSite() {
+  const d = $("siteDlg");
+  $("siteName").value = ""; $("siteTmpl").checked = true; $("siteFloor").value = "1";
+  d.onclose = () => {
+    if (d.returnValue !== "ok") return;
+    const s = $("siteName").value.trim().slice(0, 30); if (!s) return;
+    if (!st.data.sites.includes(s)) act({ a: "site", site: s });
+    st.site = s; save();
+    if ($("siteTmpl").checked) addTmpl(Number($("siteFloor").value) || 1);
+    render();
+  };
+  d.returnValue = ""; d.showModal(); setTimeout(() => $("siteName").focus(), 50);
+}
+function nextOrder() { return Math.max(0, ...st.data.todos.filter(t => t.site === st.site).map(t => t.order || 0)) + 1; }
+function addTmpl(floor) {
+  const has = new Set(st.data.todos.filter(t => t.site === st.site).map(t => t.text));
+  TMPL.filter(t => !has.has(t.text)).forEach(t => act({ a: "add", id: uid(), site: st.site, text: t.text, rep: t.rep, floor, order: nextOrder() }));
 }
 
 let toastT;
@@ -225,12 +357,14 @@ function toast(msg) {
 // ===== 報告の下書き =====
 const hhmm = d => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 const today = () => { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const md = ms => { if (!ms) return ""; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
 function draft() {
   const k = st.site;
   let d = st.drafts[k];
-  if (!d || d.day !== today()) d = st.drafts[k] = { day: today(), status: "", marks: {}, other: "", need: "", can: "", note: "", up: "" };
+  if (!d || d.day !== today()) d = st.drafts[k] = { day: today(), status: "", marks: {}, other: "", need: "", can: "", zan: "", note: "", up: "" };
   return d;
 }
+const label = t => t.rep === "階" ? `${t.floor}F ${t.text}` : t.text;
 
 function lineText(op) {
   const L = [`【上がり報告】${op.date} ${op.site}`, `${op.name}　${op.up}上がり　${op.status}`];
@@ -238,16 +372,18 @@ function lineText(op) {
   if (op.partialText) L.push("■途中", op.partialText);
   if (op.other) L.push("■ほかにやった", op.other);
   if (op.need) L.push("■足りない", op.need + (op.can ? `\n→あれば：${op.can}` : ""));
+  if (op.zan) L.push("■残材", op.zan);
   if (op.note) L.push("■ひとこと", op.note);
   return L.join("\n");
 }
+function reportable() { return siteTodos().open.filter(t => t.state !== "確認待ち"); }
 function buildReport() {
-  const d = draft(), todos = siteTodos().open;
+  const d = draft(), todos = reportable();
   const pick = n => todos.filter(t => d.marks[t.id] === n);
-  const bullets = a => a.map(t => "・" + t.text).join("\n");
+  const bullets = a => a.map(t => "・" + label(t)).join("\n");
   return { a: "report", rid: uid(), site: st.site, date: today(), up: d.up || hhmm(new Date()), status: d.status,
-    doneIds: pick(1).map(t => t.id), doneText: bullets(pick(1)), partialText: bullets(pick(2)),
-    other: d.other.trim(), need: d.need.trim(), can: d.can.trim(), note: d.note.trim(), name: st.name };
+    doneIds: pick(1).map(t => t.id), partialIds: pick(2).map(t => t.id), doneText: bullets(pick(1)), partialText: bullets(pick(2)),
+    other: d.other.trim(), need: d.need.trim(), can: d.can.trim(), zan: d.zan.trim(), note: d.note.trim(), name: st.name };
 }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; }
@@ -260,11 +396,10 @@ async function copy(text) {
 // ===== 描画 =====
 function siteTodos() {
   const all = st.data.todos.filter(t => t.site === st.site);
-  const open = all.filter(t => !t.done).sort((a, b) => (b.urgent - a.urgent) || (a.at - b.at));
-  const done = all.filter(t => t.done).sort((a, b) => b.doneAt - a.doneAt);
+  const open = all.filter(t => t.state !== "済").sort((a, b) => ((a.order || 0) - (b.order || 0)) || (a.at - b.at));
+  const done = all.filter(t => t.state === "済").sort((a, b) => b.sAt - a.sAt);
   return { open, done };
 }
-const ago = ms => { if (!ms) return ""; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
 function drawSync() {
   const dot = $("dot"), txt = $("syncTxt");
@@ -275,20 +410,44 @@ function drawSync() {
 }
 
 function todoLi(t) {
-  const meta = [t.urgent ? "<b>急ぎ</b>" : "", t.done ? `${esc(t.doneBy || "")} 済 ${ago(t.doneAt)}` : `${esc(t.by || "")} ${ago(t.at)}`].filter(Boolean).join("　");
-  const menu = openMenu === t.id ? `<div class="menu">
-      ${t.done ? `<button data-undo="${esc(t.id)}">未にもどす</button>` : `<button data-urg="${esc(t.id)}">${t.urgent ? "急ぎを外す" : "急ぎにする"}</button>`}
-      <button data-edit="${esc(t.id)}">直す</button>
-      <button class="del" data-del="${esc(t.id)}">消す</button></div>` : "";
-  return `<li class="todo${t.done ? " done" : ""}${t.urgent && !t.done ? " urgent" : ""}">
-    <button class="chk" data-${t.done ? "undo" : "done"}="${esc(t.id)}" aria-label="${t.done ? "未にもどす" : "済にする"}"><span>${t.done ? "✓" : ""}</span></button>
-    <div><div class="t">${esc(t.text)}</div><div class="m">${meta}</div></div>
-    <button class="more" data-menu="${esc(t.id)}" aria-label="ほかの操作">⋯</button>${menu}</li>`;
+  const boss = isLeader();
+  const badge = t.rep === "階" ? `<span class="rb">🔁 ${t.floor}F</span>`
+    : t.rep ? `<span class="rb">🔁 ${t.count ? `${t.count}回・${md(t.last)}` : "まだ"}</span>` : "";
+  const end = sorting && t.state !== "済" ? `<span class="handle" data-handle aria-label="ドラッグで並べ替え">≡</span>` : "";
+  let panel = "";
+  if (openId === t.id && !sorting) {
+    const nextF = t.rep === "階" ? `（次は${t.floor + 1}F）` : t.rep ? "（回数＋1）" : "";
+    panel = `<div class="panel">
+      ${t.state === "済" ? "" : `<div class="lbl">状態</div><div class="sts">${STATES.map(([s, l]) =>
+        `<button type="button" data-st2="${s}" aria-pressed="${t.state === s}">${s === "確認待ち" ? "終わった" : s}</button>`).join("")}</div>`}
+      <div class="acts">
+        ${boss && t.state !== "済" ? `<button type="button" class="ok" data-fin>済にする${nextF}</button>` : ""}
+        ${boss && t.state === "済" ? `<button type="button" data-st2="未">未にもどす</button>` : ""}
+        <button type="button" data-urg>${t.urgent ? "急ぎを外す" : "急ぎにする"}</button>
+        <button type="button" data-edit>直す</button>
+        ${boss ? `<button type="button" class="del" data-del>消す</button>` : ""}
+      </div>
+      <div class="meta">足した：${esc(t.by)} ${md(t.at)}${t.sBy ? `　状態：${esc(t.sBy)} ${md(t.sAt)}` : ""}</div>
+    </div>`;
+  }
+  return `<li class="todo s-${esc(t.state)}${t.urgent && t.state !== "済" ? " urgent" : ""}" data-id="${esc(t.id)}">
+    <div class="row" ${sorting ? "" : `role="button" tabindex="0" data-open`} aria-expanded="${openId === t.id}">
+      <span class="mk">${STATE_LABEL[t.state] || ""}</span>
+      ${t.urgent && t.state !== "済" ? `<span class="urgmk">急</span>` : ""}
+      <span class="t">${esc(t.text)}</span>${badge}${end}
+    </div>${panel}</li>`;
 }
 
 function render() {
-  $("who").textContent = st.name ? `👷 ${st.name}` : "👷 名前を入れる";
+  const locked = API_URL && !pass.p;
+  $("gate").hidden = !locked; $("app").hidden = !!locked; $("foot").hidden = !!locked;
+  if (locked) { setTimeout(() => $("gatePass").focus(), 50); return; }
+
+  const boss = isLeader();
+  $("who").innerHTML = (st.name ? `👷 ${esc(st.name)}` : "👷 名前を入れる") + (boss && API_URL ? `<span class="boss">班長</span>` : "");
   $("noapi").hidden = !!API_URL;
+  $("bossBtn").hidden = !API_URL;
+  $("bossBtn").textContent = pass.lp ? "班長モードをやめる" : "班長モード";
   drawSync();
   const sites = st.data.sites;
   if (!sites.includes(st.site)) st.site = sites[0] || "";
@@ -302,33 +461,36 @@ function render() {
   const { open, done } = siteTodos();
   const d = draft();
   const reps = st.data.reports.filter(r => r.site === st.site).slice(0, 6);
+  const rtodos = reportable();
   const mark = t => d.marks[t.id] || 0;
   const canSend = st.name && d.status;
+  const nConfirm = open.filter(t => t.state === "確認待ち").length;
+  const hasTmpl = st.data.todos.some(t => t.site === st.site && t.rep);
 
   $("main").innerHTML = `
   <section class="card">
-    <h2>📋 やることリスト <small>${esc(st.site)}・残り${open.length}件</small></h2>
-    <div class="hint" style="margin:-4px 0 10px">いつでも更新OK。丸をタップで済、⋯で直す・消す</div>
+    <h2>📋 やることリスト <small>残り${open.length}件${nConfirm ? `・確認待ち${nConfirm}` : ""}</small><span class="sp"></span>
+      ${boss && open.length > 1 ? `<button type="button" id="sortBtn" aria-pressed="${sorting}">${sorting ? "並べ替え完了" : "並べ替え"}</button>` : ""}</h2>
+    ${sorting ? `<div class="hint" style="margin:-2px 0 8px">右の ≡ を押さえたまま上下に動かして、「並べ替え完了」</div>` : `
     <form class="addrow" id="addForm">
-      <input id="newTodo" placeholder="例：3F 天井スラブ スリーブ入れ" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="やることを足す">
+      <input id="newTodo" placeholder="例：3F 天井スリーブ" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="やることを足す">
       <button type="button" class="urg" id="urg" aria-pressed="${newUrgent}">急ぎ</button>
       <button class="go" type="submit">足す</button>
-    </form>
-    ${open.length ? `<ul class="todos">${open.map(todoLi).join("")}</ul>` : `<div class="empty">この現場のやることはありません</div>`}
-    ${done.length ? `<details class="donebox"${openMenu && done.some(t => t.id === openMenu) ? " open" : ""}><summary>済 ${done.length}件（最近の分）</summary><ul class="todos">${done.map(todoLi).join("")}</ul></details>` : ""}
+    </form>`}
+    ${open.length ? `<ul class="todos" id="openList">${open.map(todoLi).join("")}</ul>` : `<div class="empty">この現場のやることはありません</div>`}
+    ${!sorting && !hasTmpl ? `<button type="button" class="tmplbtn" id="tmplBtn">＋ 躯体のくり返し作業を入れる</button>` : ""}
+    ${done.length && !sorting ? `<details class="donebox"${done.some(t => t.id === openId) ? " open" : ""}><summary>済 ${done.length}件（最近の分）</summary><ul class="todos">${done.map(todoLi).join("")}</ul></details>` : ""}
+    ${sorting ? "" : `<div class="hint">いつでも更新OK。項目をタップで状態を変える・直す${boss ? "・済にする・消す" : ""}</div>`}
   </section>
 
   <section class="card">
     <h2>🏁 今日の上がり報告 <small>${today()} ${esc(st.site)}</small></h2>
-    <div class="q">上がり時刻（空なら送ったときの時刻）</div>
-    <div class="time"><input type="time" id="up" value="${esc(d.up)}" aria-label="上がり時刻"><button type="button" id="upNow">いま</button></div>
-
     <div class="q">状況</div>
     <div class="chips">${STATUS.map(s => `<button type="button" data-st="${esc(s)}" aria-pressed="${d.status === s}">${esc(s)}</button>`).join("")}</div>
 
     <div class="q">やることリストから（1回タップで終わった、2回で途中）</div>
-    ${open.length ? `<div class="chips">${open.map(t => `<button type="button" data-mk="${esc(t.id)}" aria-pressed="${mark(t) === 1}" class="${mark(t) === 2 ? "half" : ""}">${mark(t) === 1 ? "<i>✓</i>" : mark(t) === 2 ? "<i>△</i>" : ""}${esc(t.text)}</button>`).join("")}</div>
-      <div class="hint">✓にしたものは送るとリストで済になります</div>` : `<div class="empty">リストに残りがありません</div>`}
+    ${rtodos.length ? `<div class="chips">${rtodos.map(t => `<button type="button" data-mk="${esc(t.id)}" aria-pressed="${mark(t) === 1}" class="${mark(t) === 2 ? "half" : ""}">${mark(t) === 1 ? "<i>✓</i>" : mark(t) === 2 ? "<i>△</i>" : ""}${esc(label(t))}</button>`).join("")}</div>
+      <div class="hint">✓は送ると「確認待ち」、△は「やりかけ」になります</div>` : `<div class="empty">リストに残りがありません</div>`}
 
     <div class="q">ほかにやったこと</div>
     <div class="field"><input data-f="other" value="${esc(d.other)}" maxlength="300" placeholder="リストにないことがあれば短く"></div>
@@ -339,9 +501,14 @@ function render() {
       <label for="f-can">あれば</label><input id="f-can" data-f="can" value="${esc(d.can)}" maxlength="300" placeholder="例：4F の配管が終わる">
     </div>
 
+    <div class="q">残材（現場に残っている材料）</div>
+    <div class="field"><textarea data-f="zan" maxlength="1000" placeholder="例：VE16 半端5本、ボックス少し">${esc(d.zan)}</textarea></div>
+
     <div class="q">ひとこと</div>
     <div class="field"><input data-f="note" value="${esc(d.note)}" maxlength="300" placeholder="明日のことなど"></div>
 
+    <div class="q">上がり時刻（空なら送ったときの時刻）</div>
+    <div class="time"><input type="time" id="up" value="${esc(d.up)}" aria-label="上がり時刻"><button type="button" id="upNow">いま</button></div>
 
     <button id="send" type="button" ${canSend ? "" : "disabled"}>送る（LINE用にコピーも）</button>
     ${!st.name ? `<div class="hint">送る前に、上の「名前を入れる」で名前を入れてください</div>` : !d.status ? `<div class="hint">状況を1つ選ぶと送れます</div>` : ""}
@@ -353,32 +520,71 @@ function render() {
     ${reps.length ? reps.map(r => `<div class="rep">
       <div class="h">${esc(r.date)} ${esc(r.name)}<small>${esc(r.up)}上がり</small><span class="st${r.status === STATUS[0] ? "" : " w"}">${esc(r.status)}</span></div>
       <pre>${esc([r.done && "終わった\n" + r.done, r.partial && "途中\n" + r.partial, r.other && "ほか：" + r.other,
-        r.need && "足りない：" + r.need + (r.can ? " → " + r.can : ""), r.note && "ひとこと：" + r.note].filter(Boolean).join("\n"))}</pre></div>`).join("")
+        r.need && "足りない：" + r.need + (r.can ? " → " + r.can : ""), r.zan && "残材：" + r.zan, r.note && "ひとこと：" + r.note].filter(Boolean).join("\n"))}</pre></div>`).join("")
       : `<div class="empty">ここ数日の報告はまだありません</div>`}
   </section>`;
 }
 
+// ===== 並べ替え（≡ を押さえて上下に動かす） =====
+let drag = null;
+document.addEventListener("pointerdown", e => {
+  const h = e.target.closest("[data-handle]"); if (!h) return;
+  e.preventDefault();
+  const li = h.closest("li.todo");
+  drag = { li, ul: li.parentElement, id: e.pointerId };
+  li.classList.add("drag");
+  h.setPointerCapture(e.pointerId);
+});
+document.addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  e.preventDefault();
+  if (e.clientY < 70) window.scrollBy(0, -12); else if (e.clientY > innerHeight - 70) window.scrollBy(0, 12);
+  for (const li of drag.ul.children) {
+    if (li === drag.li) continue;
+    const r = li.getBoundingClientRect();
+    if (e.clientY > r.top && e.clientY < r.bottom) {
+      drag.ul.insertBefore(drag.li, e.clientY < r.top + r.height / 2 ? li : li.nextSibling);
+      break;
+    }
+  }
+}, { passive: false });
+const endDrag = () => { if (!drag) return; drag.li.classList.remove("drag"); drag = null; };
+document.addEventListener("pointerup", endDrag);
+document.addEventListener("pointercancel", endDrag);
+
 // ===== タップ =====
 document.addEventListener("click", async e => {
-  const b = e.target.closest("button,a"); if (!b) return;
+  const b = e.target.closest("button,a,[data-open]"); if (!b) return;
   const ds = b.dataset;
+  const li = b.closest("li.todo"), tid = li && li.dataset.id;
+  const t = tid && st.data.todos.find(x => x.id === tid);
   if (b.id === "who") return askName();
   if (b.id === "reload") return flush();
   if (b.id === "addSite") return addSite();
-  if (ds.site !== undefined) { st.site = ds.site; openMenu = ""; save(); return render(); }
+  if (b.id === "bossBtn") return bossMode();
+  if (ds.site !== undefined) { st.site = ds.site; openId = ""; sorting = false; save(); return render(); }
   if (b.id === "urg") { newUrgent = !newUrgent; return b.setAttribute("aria-pressed", newUrgent); }
-  if (ds.done) { openMenu = ""; return act({ a: "done", id: ds.done }); }
-  if (ds.undo) { openMenu = ""; return act({ a: "undo", id: ds.undo }); }
-  if (ds.del) { openMenu = ""; return act({ a: "del", id: ds.del }); }
-  if (ds.urg) { const t = st.data.todos.find(x => x.id === ds.urg); openMenu = ""; return act({ a: "urgent", id: ds.urg, urgent: !(t && t.urgent) }); }
-  if (ds.edit) {
-    const t = st.data.todos.find(x => x.id === ds.edit); if (!t) return;
-    const v = await ask("やることを直す", "", t.text, "");
-    openMenu = "";
-    if (v && v !== t.text) return act({ a: "edit", id: t.id, text: v.slice(0, 120) });
-    return render();
+  if (b.id === "sortBtn") {
+    if (sorting) { const ids = [...$("openList").children].map(x => x.dataset.id); sorting = false; return act({ a: "order", site: st.site, ids }); }
+    sorting = true; openId = ""; return render();
   }
-  if (ds.menu) { openMenu = openMenu === ds.menu ? "" : ds.menu; return render(); }
+  if (b.id === "tmplBtn") {
+    const v = await ask("躯体のくり返し作業", "仮設照明コンセントを何階から始めますか", "1", "", "number");
+    if (v !== null) addTmpl(Number(v) || 1);
+    return;
+  }
+  if (ds.open !== undefined) { openId = openId === tid ? "" : tid; return render(); }
+  if (t) {
+    if (ds.st2) { openId = ""; return act({ a: "state", id: t.id, state: ds.st2 }); }
+    if (ds.fin !== undefined) { openId = ""; act({ a: "state", id: t.id, state: "済" }); return toast(t.rep === "階" ? `済。次は${t.floor}F` : t.rep ? "済。回数を1つ増やしました" : "済にしました"); }
+    if (ds.urg !== undefined) { openId = ""; return act({ a: "urgent", id: t.id, urgent: !t.urgent }); }
+    if (ds.del !== undefined) { openId = ""; return act({ a: "state", id: t.id, state: "消" }); }
+    if (ds.edit !== undefined) {
+      const v = await ask("やることを直す", t.rep === "階" ? "階は済にすると自動で上がります" : "", t.text, "");
+      if (v && v !== t.text) { openId = ""; return act({ a: "edit", id: t.id, text: v.slice(0, 120) }); }
+      return;
+    }
+  }
   if (ds.st) { const d = draft(); d.status = d.status === ds.st ? "" : ds.st; save(); return render(); }
   if (ds.mk) { const d = draft(); d.marks[ds.mk] = ((d.marks[ds.mk] || 0) + 1) % 3; save(); return render(); }
   if (b.id === "upNow") { draft().up = hhmm(new Date()); save(); return render(); }
@@ -396,13 +602,16 @@ document.addEventListener("click", async e => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 });
+document.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open]")) { e.preventDefault(); e.target.click(); }
+});
 document.addEventListener("submit", e => {
   if (e.target.id !== "addForm") return;
   e.preventDefault();
   const v = $("newTodo").value.trim(); if (!v) return;
   if (!st.name) return askName();
   const urgent = newUrgent; newUrgent = false;
-  act({ a: "add", id: uid(), site: st.site, text: v, urgent });
+  act({ a: "add", id: uid(), site: st.site, text: v, urgent, order: nextOrder() });
   setTimeout(() => $("newTodo") && $("newTodo").focus(), 0);
 });
 document.addEventListener("input", e => {
@@ -412,7 +621,7 @@ document.addEventListener("input", e => {
 });
 
 render();
-if (!st.name) askName();
+if ((!API_URL || pass.p) && !st.name) askName();
 flush();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) flush(); });
 window.addEventListener("online", flush);

@@ -1,5 +1,5 @@
 // 上がり報告＋現場別やることリスト：データを受け取るスクリプト
-// 伊藤班ツールデータベース（スプレッドシート）に「現場リスト」「やることリスト」「上がり報告」のシートを作って書き込む。
+// 伊藤班ツールデータベース（スプレッドシート）に「合言葉」「現場リスト」「やることリスト」「上がり報告」のシートを作って書き込む。
 // シートは最初に使ったときに自動でできる。
 //
 // 置き方（ドリルのスクリプトとは別のプロジェクトにする。同じプロジェクトに入れると doPost がぶつかる）
@@ -8,14 +8,24 @@
 //     （スプレッドシートのURLの /d/ と /edit のあいだの長い文字）
 //  3.「デプロイ」→「新しいデプロイ」→ 種類「ウェブアプリ」、実行ユーザー「自分」、アクセス「全員」
 //  4. 出てきたURL（…/exec）を agari/index.html の API_URL に入れる
+//  5. 一度ページを開くと「合言葉」シートができるので、B2 に班の合言葉、B3 に班長の合言葉を入れる
+//
+// 合言葉はここ（スプレッドシート側）でだけ確かめる。ページとリポジトリには答えを書かない（README「現場の情報と合言葉」）。
+// 班の合言葉が合わないと、現場の情報は何も返さない。済にする・消す・並べ替えは班長の合言葉が合うときだけ。
 
 const SS_ID = ""; // ← 伊藤班ツールデータベースのID
 
 const SH = {
+  pass: { name: "合言葉", head: ["種類", "合言葉（ここだけに書く）"] },
   site: { name: "現場リスト", head: ["現場", "使う（×で非表示）", "足した人", "足した日時"] },
-  todo: { name: "やることリスト", head: ["ID", "現場", "内容", "急ぎ", "状態", "足した人", "足した日時", "済にした人", "済にした日時"] },
-  rep:  { name: "上がり報告", head: ["送った日時", "日付", "名前", "現場", "上がり時刻", "状況", "終わったこと", "途中のこと", "ほかにやったこと", "足りないもの", "あれば何ができる", "ひとこと", "ID"] },
+  todo: { name: "やることリスト", head: ["ID", "現場", "内容", "急ぎ", "状態", "並び", "くり返し", "階", "回数", "前回",
+    "足した人", "足した日時", "状態を変えた人", "状態を変えた日時"] },
+  rep:  { name: "上がり報告", head: ["送った日時", "日付", "名前", "現場", "上がり時刻", "状況", "終わったこと", "途中のこと",
+    "ほかにやったこと", "足りないもの", "あれば何ができる", "残材", "ひとこと", "ID"] },
 };
+// やることリストの列（1から数える）
+const C = { id: 1, site: 2, text: 3, urgent: 4, state: 5, order: 6, rep: 7, floor: 8, count: 9, last: 10, by: 11, at: 12, sBy: 13, sAt: 14 };
+const STATES = ["未", "やりかけ", "材料待ち", "段取り待ち", "確認待ち"]; // みんなが付けられる状態（済・消は班長だけ）
 const KEEP_DONE_DAYS = 3;  // 済になってから何日まで画面に出すか
 const REPORT_DAYS = 3;     // 何日前までの報告を画面に出すか
 
@@ -28,6 +38,7 @@ function sheet_(k) {
     sh = ss.insertSheet(SH[k].name);
     sh.getRange(1, 1, 1, SH[k].head.length).setValues([SH[k].head]).setFontWeight("bold");
     sh.setFrozenRows(1);
+    if (k === "pass") sh.getRange(2, 1, 2, 2).setValues([["班の合言葉", ""], ["班長の合言葉", ""]]);
   }
   return sh;
 }
@@ -45,41 +56,62 @@ function out_(o) {
 const t_ = v => (v instanceof Date) ? v.getTime() : (v ? new Date(v).getTime() : 0);
 const s_ = (v, max) => String(v == null ? "" : v).trim().slice(0, max || 200);
 
+// 合言葉を確かめる。0：だめ／1：班／2：班長
+function auth_(p, lp) {
+  const v = sheet_("pass").getRange(2, 2, 2, 1).getValues();
+  const team = s_(v[0][0], 100), leader = s_(v[1][0], 100);
+  if (!team || s_(p, 100) !== team) return 0;
+  return (leader && s_(lp, 100) === leader) ? 2 : 1;
+}
+
 // 画面に出すデータをまとめて返す
-function data_() {
+function data_(level) {
   const now = Date.now();
   const sites = rows_(sheet_("site")).filter(r => r[0] && String(r[1]).trim() !== "×").map(r => String(r[0]));
   const todos = rows_(sheet_("todo"))
-    .filter(r => r[0] && (r[4] === "未" || (r[4] === "済" && now - t_(r[8]) < KEEP_DONE_DAYS * 864e5)))
-    .map(r => ({ id: String(r[0]), site: String(r[1]), text: String(r[2]), urgent: r[3] === "急ぎ",
-      done: r[4] === "済", by: String(r[5]), at: t_(r[6]), doneBy: String(r[7]), doneAt: t_(r[8]) }));
+    .filter(r => r[0] && r[C.state - 1] !== "消" && (r[C.state - 1] !== "済" || now - t_(r[C.sAt - 1]) < KEEP_DONE_DAYS * 864e5))
+    .map(r => ({ id: String(r[C.id - 1]), site: String(r[C.site - 1]), text: String(r[C.text - 1]),
+      urgent: r[C.urgent - 1] === "急ぎ", state: String(r[C.state - 1] || "未"), order: Number(r[C.order - 1]) || 0,
+      rep: String(r[C.rep - 1] || ""), floor: Number(r[C.floor - 1]) || 0, count: Number(r[C.count - 1]) || 0, last: t_(r[C.last - 1]),
+      by: String(r[C.by - 1]), at: t_(r[C.at - 1]), sBy: String(r[C.sBy - 1]), sAt: t_(r[C.sAt - 1]) }));
   const reports = rows_(sheet_("rep"))
     .filter(r => now - t_(r[0]) < REPORT_DAYS * 864e5)
     .map(r => ({ at: t_(r[0]), date: String(r[1]), name: String(r[2]), site: String(r[3]), up: String(r[4]),
       status: String(r[5]), done: String(r[6]), partial: String(r[7]), other: String(r[8]),
-      need: String(r[9]), can: String(r[10]), note: String(r[11]) }))
+      need: String(r[9]), can: String(r[10]), zan: String(r[11]), note: String(r[12]) }))
     .reverse();
-  return { ok: true, sites, todos, reports };
+  return { ok: true, leader: level === 2, sites, todos, reports };
 }
 
 function findTodo_(sh, id) {
   const n = sh.getLastRow();
-  if (n < 2) return 0;
+  if (n < 2 || !id) return 0;
   const ids = sh.getRange(2, 1, n - 1, 1).getValues();
   for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === id) return i + 2;
   return 0;
 }
 
-function setState_(id, state, name) {
+// 状態を変える。済・消は班長だけ。くり返しの作業は済にすると回数・前回・階を進めて未に戻る
+function setState_(id, state, name, level) {
   const sh = sheet_("todo");
   const row = findTodo_(sh, id);
   if (!row) return;
-  sh.getRange(row, 5, 1, 5).setValues([[state, sh.getRange(row, 6).getValue(), sh.getRange(row, 7).getValue(),
-    state === "未" ? "" : name, state === "未" ? "" : new Date()]]);
+  if ((state === "済" || state === "消") && level < 2) return;
+  if (state !== "済" && state !== "消" && STATES.indexOf(state) < 0) return;
+  const r = sh.getRange(row, 1, 1, SH.todo.head.length).getValues()[0];
+  if (r[C.state - 1] === "済" && level < 2) return; // 済を戻すのも班長だけ
+  if (state === "済" && r[C.rep - 1]) {
+    r[C.count - 1] = (Number(r[C.count - 1]) || 0) + 1;
+    r[C.last - 1] = new Date();
+    if (r[C.rep - 1] === "階") r[C.floor - 1] = (Number(r[C.floor - 1]) || 1) + 1;
+    state = "未";
+  }
+  r[C.state - 1] = state; r[C.sBy - 1] = name; r[C.sAt - 1] = new Date();
+  sh.getRange(row, 1, 1, r.length).setValues([r]);
 }
 
 // 1つの操作を書き込む
-function apply_(op) {
+function apply_(op, level) {
   const name = s_(op.name, 30);
   switch (op.a) {
     case "site": {
@@ -96,45 +128,63 @@ function apply_(op) {
       if (!text || !site || !id) return;
       const sh = sheet_("todo");
       if (findTodo_(sh, id)) return; // 2回届いても1件だけ
-      sh.appendRow([id, site, text, op.urgent ? "急ぎ" : "", "未", name, new Date(), "", ""]);
+      const rep = op.rep === "階" || op.rep === "回" ? op.rep : "";
+      const row = [];
+      row[C.id - 1] = id; row[C.site - 1] = site; row[C.text - 1] = text; row[C.urgent - 1] = op.urgent ? "急ぎ" : "";
+      row[C.state - 1] = "未"; row[C.order - 1] = Number(op.order) || Date.now(); row[C.rep - 1] = rep;
+      row[C.floor - 1] = rep === "階" ? (Number(op.floor) || 1) : ""; row[C.count - 1] = rep ? 0 : ""; row[C.last - 1] = "";
+      row[C.by - 1] = name; row[C.at - 1] = new Date(); row[C.sBy - 1] = ""; row[C.sAt - 1] = "";
+      sh.appendRow(row);
       return;
     }
-    case "done": return setState_(s_(op.id, 40), "済", name);
-    case "undo": return setState_(s_(op.id, 40), "未", name);
-    case "del":  return setState_(s_(op.id, 40), "消", name);
     case "edit": {
       const sh = sheet_("todo");
       const row = findTodo_(sh, s_(op.id, 40));
       const text = s_(op.text, 120);
-      if (row && text) sh.getRange(row, 3).setValue(text);
+      if (row && text) sh.getRange(row, C.text).setValue(text);
+      if (row && op.floor && level === 2) sh.getRange(row, C.floor).setValue(Number(op.floor) || 1);
       return;
     }
+    case "state": return setState_(s_(op.id, 40), s_(op.state, 10), name, level);
     case "urgent": {
       const sh = sheet_("todo");
       const row = findTodo_(sh, s_(op.id, 40));
-      if (row) sh.getRange(row, 4).setValue(op.urgent ? "急ぎ" : "");
+      if (row) sh.getRange(row, C.urgent).setValue(op.urgent ? "急ぎ" : "");
+      return;
+    }
+    case "order": { // 並べ替え（班長だけ）。ids の順に 並び を振り直す
+      if (level < 2) return;
+      const sh = sheet_("todo");
+      (op.ids || []).slice(0, 500).forEach((id, i) => {
+        const row = findTodo_(sh, s_(id, 40));
+        if (row) sh.getRange(row, C.order).setValue(i + 1);
+      });
       return;
     }
     case "report": {
       const sh = sheet_("rep");
       const rid = s_(op.rid, 40);
-      if (rid && rows_(sh).some(r => String(r[12]) === rid)) return; // 2回届いても1件だけ
+      if (rid && rows_(sh).some(r => String(r[13]) === rid)) return; // 2回届いても1件だけ
       sh.appendRow([new Date(), s_(op.date, 20), name, s_(op.site, 40), s_(op.up, 10), s_(op.status, 30),
-        s_(op.doneText, 1000), s_(op.partialText, 1000), s_(op.other, 300), s_(op.need, 300), s_(op.can, 300), s_(op.note, 300), rid]);
-      (op.doneIds || []).forEach(id => setState_(s_(id, 40), "済", name));
+        s_(op.doneText, 1000), s_(op.partialText, 1000), s_(op.other, 300), s_(op.need, 300), s_(op.can, 300),
+        s_(op.zan, 1000), s_(op.note, 300), rid]);
+      (op.doneIds || []).forEach(id => setState_(s_(id, 40), "確認待ち", name, level));
+      (op.partialIds || []).forEach(id => setState_(s_(id, 40), "やりかけ", name, level));
       return;
     }
   }
 }
 
-// 操作をまとめて受け取る（{ops:[…]}）。最後に最新のデータを返す
+// 操作をまとめて受け取る（{p, lp, ops:[…]}）。最後に最新のデータを返す
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(15000);
     const b = JSON.parse(e.postData.contents);
-    (b.ops || []).slice(0, 100).forEach(apply_);
-    return out_(data_());
+    const level = auth_(b.p, b.lp);
+    if (!level) return out_({ ok: false, err: "pass" });
+    (b.ops || []).slice(0, 100).forEach(op => apply_(op, level));
+    return out_(data_(level));
   } catch (err) {
     return out_({ ok: false, err: "server" });
   } finally {
@@ -142,7 +192,14 @@ function doPost(e) {
   }
 }
 
-// 読み込み（?a=load）
-function doGet() {
-  try { return out_(data_()); } catch (err) { return out_({ ok: false, err: "server" }); }
+// 読み込み（?p=合言葉&lp=班長の合言葉）
+function doGet(e) {
+  try {
+    const q = (e && e.parameter) || {};
+    const level = auth_(q.p, q.lp);
+    if (!level) return out_({ ok: false, err: "pass" });
+    return out_(data_(level));
+  } catch (err) {
+    return out_({ ok: false, err: "server" });
+  }
 }
