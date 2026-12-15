@@ -102,6 +102,9 @@ details.donebox summary{color:var(--sub);font-size:14px;font-weight:700;cursor:p
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{border:2px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 13px;min-height:42px;font-weight:700;line-height:1.3;text-align:left}
 .chips button[aria-pressed=true]{border-color:var(--g);background:var(--g);color:#fff}
+/* 状況：予定どおりは緑、それ以外（残し系）はオレンジ。反対側は押せない感じに薄くする（押せば切り替わる） */
+.stchips button.ng[aria-pressed=true]{border-color:#f08c00;background:#f08c00;color:#2a1600}
+.stchips button.dim{opacity:.38;border-style:dashed;background:none}
 .chips button.half{border-color:var(--blue);background:var(--blue2);color:var(--blue)}
 .chips button i{font-style:normal;font-weight:900;margin-right:4px}
 .field{display:grid;gap:6px}
@@ -524,7 +527,11 @@ function render() {
   <section class="card">
     <h2>🏁 今日の上がり報告 <small>${today()} ${esc(st.site)}</small></h2>
     <div class="q">状況（予定どおり以外は複数OK）</div>
-    <div class="chips">${STATUS.map(s => `<button type="button" data-st="${esc(s)}" aria-pressed="${d.sts.includes(s)}">${esc(s)}</button>`).join("")}</div>
+    <div class="chips stchips">${STATUS.map((s, i) => {
+      const on = d.sts.includes(s), okOn = d.sts.includes(STATUS[0]), ngOn = d.sts.some(x => x !== STATUS[0]);
+      const dim = !on && (i === 0 ? ngOn : okOn);
+      return `<button type="button" data-st="${esc(s)}" aria-pressed="${on}" class="${i ? "ng" : "ok"}${dim ? " dim" : ""}">${esc(s)}</button>`;
+    }).join("")}</div>
 
     <div class="q">やることリストから（1回タップで終わった、2回で途中）</div>
     ${rtodos.length ? `<div class="chips">${rtodos.map(t => `<button type="button" data-mk="${esc(t.id)}" aria-pressed="${mark(t) === 1}" class="${mark(t) === 2 ? "half" : ""}">${mark(t) === 1 ? "<i>✓</i>" : mark(t) === 2 ? "<i>△</i>" : ""}${esc(label(t))}</button>`).join("")}</div>
