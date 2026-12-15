@@ -71,6 +71,14 @@
 .chipsel{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
   .chipsel button{border:1px solid var(--line);background:var(--bg);border-radius:999px;min-height:40px;padding:0 14px;font-weight:700;font-size:14px}
   .chipsel button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.krows{display:grid;gap:8px;margin-top:12px}
+  .krow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 52px auto 32px;gap:6px;align-items:center}
+  .krow select,.krow input{font-size:16px;font-weight:700;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:46px;width:100%}
+  .krow input{text-align:center}
+  .kx{font-size:13px;color:var(--sub)}
+  .kdel{border:0;background:none;font-size:20px;color:var(--sub);min-height:44px}
+  .kdel:disabled{visibility:hidden}
+  .kadd{width:100%;margin-top:8px;border:2px dashed var(--line);background:none;border-radius:10px;min-height:46px;font-weight:700;color:var(--sub)}
   footer{text-align:center;font-size:11px;color:var(--sub);padding:0 16px 30px}
 </style>
 </head>
@@ -216,13 +224,94 @@ function crimpBind(){
   $('#crSel').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;st.crimp=b.dataset.c;save(st);$('#crSel').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#crTbl').innerHTML=crimpTable(b.dataset.c)});
 }
 
+
+// ===== ケーブル外径・管サイズ選定 =====
+// 仕上外径 mm。メーカー（フジクラダイヤ・HST・矢崎・古河・冨士電線）で違うときは一番太い数字
+const CABLES=[
+ {id:'cvt',name:'CVT',full:'600V CVT',hv:false,src:'橋本興産のメーカー比較表（フジクラダイヤ・HST・矢崎・古河の最大値）',rows:[[8,19],[14,21],[22,24],[38,28],[60,34],[100,41],[150,48],[200,57],[250,61],[325,67]]},
+ {id:'fpt',name:'FPT',full:'FPT 耐火トリプレックス（FP-C）',hv:false,src:'冨士電線 EM-SH-C-T',rows:[[14,21],[22,23],[38,29],[60,35],[100,43]]},
+ {id:'cv3',name:'CV 3C',full:'600V CV 3心',hv:false,src:'HST の外径表',rows:[[2,11],[3.5,12.5],[5.5,14.5],[8,16],[14,17.5],[22,21],[38,25],[60,31],[100,40],[150,46],[200,54],[250,58],[325,65]]},
+ {id:'cv4',name:'CV 4C',full:'600V CV 4心',hv:false,src:'HST の外径表（8sq は古河の 17.5）',rows:[[2,12],[3.5,13.5],[5.5,16],[8,17.5],[14,19],[22,23],[38,28],[60,35],[100,44],[150,51],[200,60],[250,65],[325,72]]},
+ {id:'hcvt',name:'高圧CVT',full:'6600V CVT',hv:true,src:'HST の数字ほか（250 は技術資料室の表）',rows:[[22,42],[38,46],[60,51],[100,58],[150,65],[200,73],[250,76]]},
+];
+// 選定に使う管（PIPES の内径を使う）
+const KAN_PIPES=['g','c','e','ve','pf','cd','fep','sfep','vp','vu','void'];
+const ring=n=>[0,1,2,2.155,2.414,2.701,3,3,3.304,3.613,3.813][n]||Math.sqrt(n/0.6); // 同じ太さの円 n 本を包む外接円 ÷ 1本の外径
+let kState={mode:'see',see:'cvt',rows:[{c:'cvt',s:'',n:1}]};
+const num=v=>v==null?null:parseFloat(String(v).replace(/[^0-9.]/g,''));
+function cableOD(c,sz){const C=CABLES.find(x=>x.id===c);const r=C&&C.rows.find(x=>String(x[0])===String(sz));return r?r[1]:null}
+function kanSee(){
+  const C=CABLES.find(x=>x.id===kState.see)||CABLES[0];
+  return `<div class="chipsel" id="kSee">${CABLES.map(c=>`<button type="button" data-k="${c.id}" aria-pressed="${c.id===C.id}">${esc(c.name)}</button>`).join('')}</div>
+  <p class="cap" style="margin:12px 0 6px;color:var(--ink);font-weight:700">${esc(C.full)}</p>
+  <div class="scroll" style="margin-top:0"><table style="width:100%"><thead><tr><th>サイズ sq</th><th>仕上外径 mm</th></tr></thead><tbody>${C.rows.map(([a,b])=>`<tr><td class="l">${a}</td><td><b style="font-size:16px">${b}</b></td></tr>`).join('')}</tbody></table></div>
+  <p class="cap">出典：${esc(C.src)}。メーカーで1mmくらい違うので、太い方の数字にしてある。</p>`;
+}
+function kanRowsHTML(){
+  return kState.rows.map((r,i)=>{const C=CABLES.find(x=>x.id===r.c)||CABLES[0];return `<div class="krow" data-i="${i}">
+    <select class="kc">${CABLES.map(c=>`<option value="${c.id}" ${c.id===r.c?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+    <select class="ks"><option value="">sq</option>${C.rows.map(([a])=>`<option ${String(a)===String(r.s)?'selected':''}>${a}</option>`).join('')}</select>
+    <input class="kn" inputmode="numeric" value="${r.n}" aria-label="本数"><span class="kx">本</span>
+    <button type="button" class="kdel" ${kState.rows.length<2?'disabled':''} aria-label="消す">×</button></div>`}).join('');
+}
+function kanPick(){
+  return `<div id="kRows" class="krows">${kanRowsHTML()}</div>
+  <button type="button" class="kadd" id="kAdd">＋ ケーブルを追加</button>
+  <button type="button" class="go" id="kGo" style="width:100%;margin-top:10px">管を選ぶ</button>
+  <div id="kRes" aria-live="polite"></div>`;
+}
+function kanBody(){
+  return `<div class="seg" id="kMode" style="margin-top:12px"><button type="button" data-m="see" aria-pressed="${kState.mode==='see'}">外径だけ見る</button><button type="button" data-m="pick" aria-pressed="${kState.mode==='pick'}">管を選ぶ</button></div><div id="kBody">${kState.mode==='see'?kanSee():kanPick()}</div>`;
+}
+function kanCalc(){
+  const out=$('#kRes');const list=[];let bad='';
+  kState.rows.forEach(r=>{const n=parseInt(r.n)||0;if(!r.s||!n)return;const d=cableOD(r.c,r.s);if(d==null){bad='外径の分からないサイズがあるよ。';return}list.push({c:r.c,s:r.s,n,d})});
+  if(!list.length){out.innerHTML=`<div class="res"><p class="note" style="margin:0">ケーブルとサイズを選んでね。</p></div>`;return}
+  const N=list.reduce((a,x)=>a+x.n,0), A=list.reduce((a,x)=>a+x.n*Math.PI*x.d*x.d/4,0);
+  const same=list.every(x=>x.c===list[0].c&&String(x.s)===String(list[0].s));
+  const hv=list.some(x=>CABLES.find(c=>c.id===x.c).hv);
+  const dmax=Math.max(...list.map(x=>x.d)), circ=N===1?dmax:ring(N)*dmax; // 太さ違いは一番太いのに揃えて外接円を出す（安全側）
+  const need15=1.5*circ;
+  const fit=(p,test)=>{for(const [n,o,i] of p.rows){const di=num(i);if(di&&test(di))return n}return null};
+  const rows=KAN_PIPES.map(id=>PIPES.find(p=>p.id===id)).filter(Boolean).map(p=>{
+    const r32=fit(p,di=>A<=0.32*Math.PI*di*di/4), r48=same?fit(p,di=>A<=0.48*Math.PI*di*di/4):null, r15=fit(p,di=>di>=need15);
+    return {p,r32,r48,r15};
+  });
+  const cell=(v,main)=>`<td class="${main?'hit':''}">${v??'<span style="color:var(--sub)">入らない</span>'}</td>`;
+  out.innerHTML=`<div class="res">
+    <div class="grid"><div><div class="k">ケーブル断面積の合計</div><div class="v">${Math.round(A)}<small>mm²</small></div></div>
+    <div><div class="k">${N===1?'ケーブル外径':'外接円（概算）'}</div><div class="v">${Math.round(circ*10)/10}<small>mm</small></div></div></div>
+    <div class="row">${list.map(x=>`${esc(CABLES.find(c=>c.id===x.c).name)} ${x.s}sq（${x.d}mm）×${x.n}`).join('　')}</div>
+    ${hv?`<p class="note">高圧があるから、1.5倍の列で選んでね（内線規程 3165-1）。</p>`:''}
+    ${bad?`<p class="note">${esc(bad)}</p>`:''}
+  </div>
+  <div class="scroll"><table style="width:100%"><thead><tr><th>管</th><th>32%</th><th>48%</th><th>1.5倍</th></tr></thead><tbody>
+  ${rows.map(({p,r32,r48,r15})=>{const vs=[r32,same?r48:null,r15].map(v=>v==null?null:+v);const big=hv?2:(vs.includes(null)&&vs.some((v,i)=>v==null&&(i!==1||same))?-1:vs.indexOf(Math.max(...vs.filter(v=>v!=null))));return `<tr><td class="l">${esc(p.name)}</td>${cell(r32,big===0)}${same?cell(r48,big===1):'<td style="color:var(--sub)">—</td>'}${cell(r15,big===2)}</tr>`}).join('')}
+  </tbody></table></div>
+  <p class="cap">数字は管の呼び。黄色はいちばん余裕がある答え（高圧は 1.5倍の列）。規定どおりなら、低圧で太さが違うのが混ざるときは 32%、全部同じなら 48%（曲がりが少ないとき）。<br>32%・48% は内線規程 3110-5 の占積率（ケーブル断面積の合計 ÷ 管の内断面積）。1.5倍は、ケーブル外径（2本以上なら外接円）の1.5倍以上の内径。外接円は、太さが違うときは一番太いのに揃えて出している。管の内径は早見表「管・スリーブの外径」の数字（VU は推定）。</p>`;
+  out.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function kanBind(){
+  const body=$('#kBody');
+  $('#kMode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;kState.mode=b.dataset.m;$('#kMode').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));body.innerHTML=kState.mode==='see'?kanSee():kanPick()});
+  body.addEventListener('click',e=>{
+    const k=e.target.closest('[data-k]');if(k){kState.see=k.dataset.k;body.innerHTML=kanSee();return}
+    if(e.target.closest('#kAdd')){kState.rows.push({c:kState.rows[kState.rows.length-1].c,s:'',n:1});$('#kRows').innerHTML=kanRowsHTML();return}
+    if(e.target.closest('#kGo')){kanCalc();return}
+    const d=e.target.closest('.kdel');if(d&&kState.rows.length>1){kState.rows.splice(+d.closest('.krow').dataset.i,1);$('#kRows').innerHTML=kanRowsHTML()}
+  });
+  body.addEventListener('change',e=>{const r=e.target.closest('.krow');if(!r)return;const i=+r.dataset.i;
+    if(e.target.classList.contains('kc')){kState.rows[i].c=e.target.value;kState.rows[i].s='';$('#kRows').innerHTML=kanRowsHTML()}
+    if(e.target.classList.contains('ks'))kState.rows[i].s=e.target.value});
+  body.addEventListener('input',e=>{if(!e.target.classList.contains('kn'))return;e.target.value=e.target.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/\D/g,'');kState.rows[+e.target.closest('.krow').dataset.i].n=e.target.value});
+}
+
 // ===== 早見表の一覧。足すときはここに1件足す（body が無いものは「準備中」）=====
 const CATS=['配管・スリーブ','ケーブル','圧着・接続','支持金具','幹線・ブレーカー'];
 const TABLES=[
   {id:'motor',cat:'幹線・ブレーカー',name:'電動機の幹線とブレーカー',desc:'200V 三相誘導電動機の総和から、幹線の太さ・遮断器・亘長',tags:['管理向け'],kw:'モーター 電動機 動力 幹線 ブレーカー 遮断器 MCCB 亘長 CV スターデルタ じか入れ 200V 三相 A12',body:motorBody,bind:motorBind},
   {id:'pipe',cat:'配管・スリーブ',name:'管・スリーブの外径',desc:'VE・VP・VU・PF・CD・鋼管・紙ボイド・FEP の呼びと外径',kw:'管 外径 外形 内径 呼び スリーブ PF CD VE VP VU 鋼管 E C G ねじなし 薄鋼 厚鋼 紙ボイド ボイド スリーブ 富士ボイド フジボイド 北海ボイド ホッカイボイド FEP エフレックス スーパーエフレックス',body:pipeBody,bind:pipeBind},
-  {id:'kan',cat:'配管・スリーブ',name:'管サイズ選定',tags:['管理向け'],desc:'ケーブルのサイズと本数から、占積率で管のサイズを選ぶ',kw:'管 サイズ 選定 占積率 線積率 呼び 外径 VE VU VP 紙ボイド ボイド FEP エフレックス スーパーエフレックス FLEX フレックス'},
-  {id:'cvt',cat:'ケーブル',name:'CVT 仕上外径',desc:'CVT のサイズごとの仕上外径',kw:'CVT 仕上外径 外径 ケーブル'},
+  {id:'kan',cat:'配管・スリーブ',name:'ケーブル外径・管サイズ選定',tags:['管理向け'],desc:'CVT・FPT・CV・高圧CVTの仕上外径と、占積率32%/48%・1.5倍で選ぶ管のサイズ',kw:'ケーブル 仕上外径 外径 CVT FPT FP 耐火 CV 3C 4C 高圧 6600V 管 サイズ 選定 占積率 線積率 32% 48% 1.5倍 外接円 スリーブ 通るか',body:kanBody,bind:kanBind},
   {id:'crimp',cat:'圧着・接続',name:'圧着端子・スリーブの表',desc:'裸圧着端子・P・B、CE、リングスリーブ、T型コネクタ、スリム',kw:'圧着 端子 裸圧着 R形 Pスリーブ Bスリーブ CE 閉端 リングスリーブ T型 Tコネ コネクタ ダイス スリム 抱合範囲 ニチフ',body:crimpBody,bind:crimpBind},
   {id:'negros',cat:'支持金具',name:'ネグロス支持金具の対応表',desc:'ケーブル・管と支持金具の組み合わせ',kw:'ネグロス 支持金具 サドル クリップ'},
 ];
