@@ -8,10 +8,10 @@
 //     （スプレッドシートのURLの /d/ と /edit のあいだの長い文字）
 //  3.「デプロイ」→「新しいデプロイ」→ 種類「ウェブアプリ」、実行ユーザー「自分」、アクセス「全員」
 //  4. 出てきたURL（…/exec）を genba/index.html の API_URL に入れる
-//  5. 一度ページを開くと「合言葉」シートができるので、B2 に班の合言葉、B3 に班長の合言葉を入れる
+//  5. 一度ページを開くと「合言葉」シートができるので、B2 に班の合言葉、B3 に職長の合言葉を入れる
 //
 // 合言葉はここ（スプレッドシート側）でだけ確かめる。ページとリポジトリには答えを書かない（README「現場の情報と合言葉」）。
-// 班の合言葉が合わないと、現場の情報は何も返さない。済にする・消す・並べ替えは班長の合言葉が合うときだけ。
+// 班の合言葉が合わないと、現場の情報は何も返さない。済にする・消す・並べ替え・現場の設定（足す・名前を直す・終わらせる・くり返し作業・階を直す）は職長の合言葉が合うときだけ。
 
 const SS_ID = ""; // ← 伊藤班ツールデータベースのID
 
@@ -25,7 +25,7 @@ const SH = {
 };
 // やることリストの列（1から数える）
 const C = { id: 1, site: 2, text: 3, urgent: 4, state: 5, order: 6, rep: 7, floor: 8, count: 9, last: 10, by: 11, at: 12, sBy: 13, sAt: 14 };
-const STATES = ["未", "やりかけ", "材料待ち", "段取り待ち", "確認待ち"]; // みんなが付けられる状態（済・消は班長だけ）
+const STATES = ["未", "やりかけ", "材料待ち", "段取り待ち", "確認待ち"]; // みんなが付けられる状態（済・消は職長だけ）
 const KEEP_DONE_DAYS = 3;  // 済になってから何日まで画面に出すか
 const REPORT_DAYS = 3;     // 何日前までの報告を画面に出すか
 
@@ -38,7 +38,7 @@ function sheet_(k) {
     sh = ss.insertSheet(SH[k].name);
     sh.getRange(1, 1, 1, SH[k].head.length).setValues([SH[k].head]).setFontWeight("bold");
     sh.setFrozenRows(1);
-    if (k === "pass") sh.getRange(2, 1, 2, 2).setValues([["班の合言葉", ""], ["班長の合言葉", ""]]);
+    if (k === "pass") sh.getRange(2, 1, 2, 2).setValues([["班の合言葉", ""], ["職長の合言葉", ""]]);
   }
   return sh;
 }
@@ -56,7 +56,7 @@ function out_(o) {
 const t_ = v => (v instanceof Date) ? v.getTime() : (v ? new Date(v).getTime() : 0);
 const s_ = (v, max) => String(v == null ? "" : v).trim().slice(0, max || 200);
 
-// 合言葉を確かめる。0：だめ／1：班／2：班長
+// 合言葉を確かめる。0：だめ／1：班／2：職長
 function auth_(p, lp) {
   const v = sheet_("pass").getRange(2, 2, 2, 1).getValues();
   const team = s_(v[0][0], 100), leader = s_(v[1][0], 100);
@@ -91,7 +91,7 @@ function findTodo_(sh, id) {
   return 0;
 }
 
-// 状態を変える。済・消は班長だけ。くり返しの作業は済にすると回数・前回・階を進めて未に戻る
+// 状態を変える。済・消は職長だけ。くり返しの作業は済にすると回数・前回・階を進めて未に戻る
 function setState_(id, state, name, level) {
   const sh = sheet_("todo");
   const row = findTodo_(sh, id);
@@ -99,7 +99,7 @@ function setState_(id, state, name, level) {
   if ((state === "済" || state === "消") && level < 2) return;
   if (state !== "済" && state !== "消" && STATES.indexOf(state) < 0) return;
   const r = sh.getRange(row, 1, 1, SH.todo.head.length).getValues()[0];
-  if (r[C.state - 1] === "済" && level < 2) return; // 済を戻すのも班長だけ
+  if (r[C.state - 1] === "済" && level < 2) return; // 済を戻すのも職長だけ
   if (state === "済" && r[C.rep - 1]) {
     r[C.count - 1] = (Number(r[C.count - 1]) || 0) + 1;
     r[C.last - 1] = new Date();
@@ -114,7 +114,8 @@ function setState_(id, state, name, level) {
 function apply_(op, level) {
   const name = s_(op.name, 30);
   switch (op.a) {
-    case "site": {
+    case "site": { // 現場を足す（職長だけ）
+      if (level < 2) return;
       const site = s_(op.site, 40);
       if (!site) return;
       const sh = sheet_("site");
@@ -123,12 +124,39 @@ function apply_(op, level) {
       else sh.appendRow([site, "", name, new Date()]);
       return;
     }
+    case "siteHide": { // 現場を終わらせる（職長だけ）。現場リストで × にするだけで、データは残る
+      if (level < 2) return;
+      const sh = sheet_("site");
+      const r = rows_(sh).findIndex(x => String(x[0]) === s_(op.site, 40));
+      if (r >= 0) sh.getRange(r + 2, 2).setValue("×");
+      return;
+    }
+    case "siteRename": { // 現場の名前を直す（職長だけ）。やることリスト・上がり報告の現場名も一緒に直す
+      if (level < 2) return;
+      const from = s_(op.site, 40), to = s_(op.to, 40);
+      if (!from || !to || from === to) return;
+      const sh = sheet_("site"), list = rows_(sh);
+      if (list.some(x => String(x[0]) === to)) return; // 同じ名前の現場があるときは直さない
+      const r = list.findIndex(x => String(x[0]) === from);
+      if (r < 0) return;
+      sh.getRange(r + 2, 1).setValue(to);
+      [["todo", C.site], ["rep", 4]].forEach(([k, col]) => {
+        const s2 = sheet_(k), n = s2.getLastRow();
+        if (n < 2) return;
+        const rg = s2.getRange(2, col, n - 1, 1), v = rg.getValues();
+        let changed = false;
+        v.forEach(x => { if (String(x[0]) === from) { x[0] = to; changed = true; } });
+        if (changed) rg.setValues(v);
+      });
+      return;
+    }
     case "add": {
       const text = s_(op.text, 120), site = s_(op.site, 40), id = s_(op.id, 40);
       if (!text || !site || !id) return;
       const sh = sheet_("todo");
       if (findTodo_(sh, id)) return; // 2回届いても1件だけ
       const rep = op.rep === "階" || op.rep === "回" ? op.rep : "";
+      if (rep && level < 2) return; // くり返し作業を入れるのは職長だけ
       const row = [];
       row[C.id - 1] = id; row[C.site - 1] = site; row[C.text - 1] = text; row[C.urgent - 1] = op.urgent ? "急ぎ" : "";
       row[C.state - 1] = "未"; row[C.order - 1] = Number(op.order) || Date.now(); row[C.rep - 1] = rep;
@@ -152,7 +180,7 @@ function apply_(op, level) {
       if (row) sh.getRange(row, C.urgent).setValue(op.urgent ? "急ぎ" : "");
       return;
     }
-    case "order": { // 並べ替え（班長だけ）。ids の順に 並び を振り直す
+    case "order": { // 並べ替え（職長だけ）。ids の順に 並び を振り直す
       if (level < 2) return;
       const sh = sheet_("todo");
       (op.ids || []).slice(0, 500).forEach((id, i) => {
@@ -192,7 +220,7 @@ function doPost(e) {
   }
 }
 
-// 読み込み（?p=合言葉&lp=班長の合言葉）
+// 読み込み（?p=合言葉&lp=職長の合言葉）
 function doGet(e) {
   try {
     const q = (e && e.parameter) || {};

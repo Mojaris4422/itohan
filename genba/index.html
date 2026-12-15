@@ -163,7 +163,7 @@ footer button{border:0;background:none;color:var(--sub);text-decoration:underlin
       <button id="who" type="button"></button>
       <div class="sync"><span class="dot" id="dot"></span><span id="syncTxt"></span><button id="reload" type="button">更新</button></div>
     </div>
-    <div class="note" id="noapi" hidden>まだ送り先（スプレッドシート）とつながっていません。いまはこのスマホの中だけで動きます（班長モード扱い）。</div>
+    <div class="note" id="noapi" hidden>まだ送り先（スプレッドシート）とつながっていません。いまはこのスマホの中だけで動きます（職長モード扱い）。</div>
     <div class="sites" id="sites" role="group" aria-label="現場"></div>
     <div id="main"></div>
   </div>
@@ -179,9 +179,19 @@ footer button{border:0;background:none;color:var(--sub);text-decoration:underlin
   <div class="btns"><button value="cancel" type="submit">やめる</button><button class="ok" value="ok" type="submit">OK</button></div>
 </form></dialog>
 
+<dialog id="cfgDlg"><form method="dialog">
+  <h3>現場の設定</h3>
+  <p id="cfgP"></p>
+  <label for="cfgName" style="font-size:13px;font-weight:700;color:var(--sub)">現場の名前</label>
+  <input id="cfgName" autocomplete="off" aria-label="現場の名前">
+  <div class="btns"><button value="cancel" type="submit">やめる</button><button class="ok" value="ok" type="submit">名前を直す</button></div>
+  <div class="btns"><button value="hide" type="submit" style="color:var(--ng)">この現場を終わらせる</button></div>
+  <p style="margin:8px 0 0">終わらせた現場は画面から消えます。データはスプレッドシートに残り、「現場リスト」の × を消せば戻ります</p>
+</form></dialog>
+
 <dialog id="siteDlg"><form method="dialog">
   <h3>現場を足す</h3>
-  <p>班のみんなの画面に出ます。いらなくなった現場はスプレッドシートの「現場リスト」で ×</p>
+  <p>班のみんなの画面に出ます</p>
   <input id="siteName" autocomplete="off" placeholder="例：〇〇現場" aria-label="現場名">
   <label class="chk"><input type="checkbox" id="siteTmpl" checked> 躯体のくり返し作業を入れる</label>
   <label class="fl">仮設照明コンセントの最初の階 <input type="number" id="siteFloor" value="1" min="1" max="99" inputmode="numeric"> F</label>
@@ -232,9 +242,15 @@ function applyLocal(op) {
     t.state = s; t.sBy = op.name; t.sAt = now;
   };
   if (op.a === "site" && !d.sites.includes(op.site)) d.sites.push(op.site);
+  if (op.a === "siteHide") d.sites = d.sites.filter(s => s !== op.site);
+  if (op.a === "siteRename" && !d.sites.includes(op.to)) {
+    d.sites = d.sites.map(s => s === op.site ? op.to : s);
+    d.todos.forEach(t => { if (t.site === op.site) t.site = op.to; });
+    d.reports.forEach(r => { if (r.site === op.site) r.site = op.to; });
+  }
   if (op.a === "add") d.todos.push({ id: op.id, site: op.site, text: op.text, urgent: !!op.urgent, state: "未", order: op.order,
     rep: op.rep || "", floor: op.rep === "階" ? (op.floor || 1) : 0, count: 0, last: 0, by: op.name, at: now });
-  if (op.a === "edit") { const t = find(op.id); if (t) t.text = op.text; }
+  if (op.a === "edit") { const t = find(op.id); if (t) { if (op.text) t.text = op.text; if (op.floor) t.floor = op.floor; } }
   if (op.a === "state") { const t = find(op.id); if (op.state === "消") d.todos = d.todos.filter(x => x.id !== op.id); else setState(t, op.state); }
   if (op.a === "urgent") { const t = find(op.id); if (t) t.urgent = !!op.urgent; }
   if (op.a === "order") op.ids.forEach((id, i) => { const t = find(id); if (t) t.order = i + 1; });
@@ -264,7 +280,7 @@ async function flush() {
     if (!o.ok && o.err === "pass") { busy = false; return lockOut("合言葉が変わりました。入れ直してください"); }
     if (!o.ok) throw new Error(o.err || "ng");
     st.outbox = st.outbox.slice(ops.length);
-    if (pass.lp && !o.leader) { pass.lp = ""; savePass(); toast("班長の合言葉がちがいます"); }
+    if (pass.lp && !o.leader) { pass.lp = ""; savePass(); toast("職長の合言葉がちがいます"); }
     st.leader = !!o.leader;
     st.data = { sites: o.sites || [], todos: o.todos || [], reports: o.reports || [] };
     st.outbox.forEach(applyLocal); // 送っている間に増えた操作をのせ直す
@@ -321,11 +337,11 @@ async function askName() {
   if (v) { st.name = v.slice(0, 20); save(); render(); }
 }
 async function bossMode() {
-  if (pass.lp) { pass.lp = ""; savePass(); st.leader = false; save(); render(); return toast("班長モードをやめました"); }
-  const v = await ask("班長モード", "班長の合言葉を入れると、済にする・消す・並べ替えができます", "", "", "password");
+  if (pass.lp) { pass.lp = ""; savePass(); st.leader = false; save(); render(); return toast("職長モードをやめました"); }
+  const v = await ask("職長モード", "職長の合言葉を入れると、済にする・消す・並べ替え・現場の設定ができます", "", "", "password");
   if (!v) return;
   pass.lp = v; savePass(); await flush();
-  if (st.leader) toast("班長モードになりました");
+  if (st.leader) toast("職長モードになりました");
 }
 function addSite() {
   const d = $("siteDlg");
@@ -339,6 +355,24 @@ function addSite() {
     render();
   };
   d.returnValue = ""; d.showModal(); setTimeout(() => $("siteName").focus(), 50);
+}
+function siteCfg() {
+  const d = $("cfgDlg"), from = st.site;
+  $("cfgName").value = from;
+  $("cfgP").textContent = `「${from}」`;
+  d.onclose = () => {
+    if (d.returnValue === "hide") {
+      if (!confirm(`「${from}」を終わらせますか？`)) return;
+      st.site = ""; return act({ a: "siteHide", site: from });
+    }
+    if (d.returnValue !== "ok") return;
+    const to = $("cfgName").value.trim().slice(0, 30);
+    if (!to || to === from) return;
+    if (st.data.sites.includes(to)) return toast("同じ名前の現場があります");
+    if (st.drafts[from]) { st.drafts[to] = st.drafts[from]; delete st.drafts[from]; }
+    st.site = to; act({ a: "siteRename", site: from, to });
+  };
+  d.returnValue = ""; d.showModal();
 }
 function nextOrder() { return Math.max(0, ...st.data.todos.filter(t => t.site === st.site).map(t => t.order || 0)) + 1; }
 function addTmpl(floor) {
@@ -425,6 +459,7 @@ function todoLi(t) {
         ${boss && t.state === "済" ? `<button type="button" data-st2="未">未にもどす</button>` : ""}
         <button type="button" data-urg>${t.urgent ? "急ぎを外す" : "急ぎにする"}</button>
         <button type="button" data-edit>直す</button>
+        ${boss && t.rep === "階" ? `<button type="button" data-floor>階を直す</button>` : ""}
         ${boss ? `<button type="button" class="del" data-del>消す</button>` : ""}
       </div>
       <div class="meta">足した：${esc(t.by)} ${md(t.at)}${t.sBy ? `　状態：${esc(t.sBy)} ${md(t.sAt)}` : ""}</div>
@@ -444,18 +479,18 @@ function render() {
   if (locked) { setTimeout(() => $("gatePass").focus(), 50); return; }
 
   const boss = isLeader();
-  $("who").innerHTML = (st.name ? `👷 ${esc(st.name)}` : "👷 名前を入れる") + (boss && API_URL ? `<span class="boss">班長</span>` : "");
+  $("who").innerHTML = (st.name ? `👷 ${esc(st.name)}` : "👷 名前を入れる") + (boss && API_URL ? `<span class="boss">職長</span>` : "");
   $("noapi").hidden = !!API_URL;
   $("bossBtn").hidden = !API_URL;
-  $("bossBtn").textContent = pass.lp ? "班長モードをやめる" : "班長モード";
+  $("bossBtn").textContent = pass.lp ? "職長モードをやめる" : "職長モード";
   drawSync();
   const sites = st.data.sites;
   if (!sites.includes(st.site)) st.site = sites[0] || "";
   $("sites").innerHTML = sites.map(s => `<button type="button" data-site="${esc(s)}" aria-pressed="${s === st.site}">${esc(s)}</button>`).join("")
-    + `<button type="button" class="plus" id="addSite">＋ 現場</button>`;
+    + (boss ? `${st.site ? `<button type="button" class="plus" id="cfgSite" aria-label="現場の設定">⚙ 設定</button>` : ""}<button type="button" class="plus" id="addSite">＋ 現場</button>` : "");
 
   if (!st.site) {
-    $("main").innerHTML = `<div class="card"><h2>はじめに</h2><div class="empty">上の「＋ 現場」から現場を足してください。足した現場は班のみんなの画面にも出ます。</div></div>`;
+    $("main").innerHTML = `<div class="card"><h2>はじめに</h2><div class="empty">${boss ? "上の「＋ 現場」から現場を足してください。足した現場は班のみんなの画面にも出ます。" : "まだ現場がありません。職長が現場を足すと、ここに出ます。"}</div></div>`;
     return;
   }
   const { open, done } = siteTodos();
@@ -478,7 +513,7 @@ function render() {
       <button class="go" type="submit">足す</button>
     </form>`}
     ${open.length ? `<ul class="todos" id="openList">${open.map(todoLi).join("")}</ul>` : `<div class="empty">この現場のやることはありません</div>`}
-    ${!sorting && !hasTmpl ? `<button type="button" class="tmplbtn" id="tmplBtn">＋ 躯体のくり返し作業を入れる</button>` : ""}
+    ${!sorting && !hasTmpl && boss ? `<button type="button" class="tmplbtn" id="tmplBtn">＋ 躯体のくり返し作業を入れる</button>` : ""}
     ${done.length && !sorting ? `<details class="donebox"${done.some(t => t.id === openId) ? " open" : ""}><summary>済 ${done.length}件（最近の分）</summary><ul class="todos">${done.map(todoLi).join("")}</ul></details>` : ""}
     ${sorting ? "" : `<div class="hint">いつでも更新OK。項目をタップで状態を変える・直す${boss ? "・済にする・消す" : ""}</div>`}
   </section>
@@ -561,6 +596,7 @@ document.addEventListener("click", async e => {
   if (b.id === "who") return askName();
   if (b.id === "reload") return flush();
   if (b.id === "addSite") return addSite();
+  if (b.id === "cfgSite") return siteCfg();
   if (b.id === "bossBtn") return bossMode();
   if (ds.site !== undefined) { st.site = ds.site; openId = ""; sorting = false; save(); return render(); }
   if (b.id === "urg") { newUrgent = !newUrgent; return b.setAttribute("aria-pressed", newUrgent); }
@@ -579,6 +615,12 @@ document.addEventListener("click", async e => {
     if (ds.fin !== undefined) { openId = ""; act({ a: "state", id: t.id, state: "済" }); return toast(t.rep === "階" ? `済。次は${t.floor}F` : t.rep ? "済。回数を1つ増やしました" : "済にしました"); }
     if (ds.urg !== undefined) { openId = ""; return act({ a: "urgent", id: t.id, urgent: !t.urgent }); }
     if (ds.del !== undefined) { openId = ""; return act({ a: "state", id: t.id, state: "消" }); }
+    if (ds.floor !== undefined) {
+      const v = await ask("階を直す", `${t.text} の今の階`, String(t.floor || 1), "", "number");
+      const f = Math.max(1, Math.min(99, parseInt(v, 10) || 0));
+      if (v !== null && f && f !== t.floor) { openId = ""; return act({ a: "edit", id: t.id, floor: f }); }
+      return;
+    }
     if (ds.edit !== undefined) {
       const v = await ask("やることを直す", t.rep === "階" ? "階は済にすると自動で上がります" : "", t.text, "");
       if (v && v !== t.text) { openId = ""; return act({ a: "edit", id: t.id, text: v.slice(0, 120) }); }
