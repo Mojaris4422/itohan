@@ -336,13 +336,18 @@ function cablerCalc(){
   const out=$('#cbRes');
   const list=cbState.rows.filter(r=>r.c&&r.s).map(r=>({r,d:cableOD(r.c,r.s)}));
   if(!list.length){out.innerHTML=`<div class="res"><p class="note" style="margin:0">ケーブルとサイズを選んでね。</p></div>`;return}
-  const D=list.reduce((a,x)=>a+x.d,0), two=list.length===2, p=cbPick(D);
+  const two=list.length===2, W=list.reduce((a,x)=>a+x.d,0);
+  // 2本：CVT は撚り線で溝にはまり込み、バンドも沿うので、断面積を足して丸に直した径を目安にする（実績：60sq＋CVT8 が K45 に入る）
+  const D=two?Math.round(Math.sqrt(list.reduce((a,x)=>a+x.d*x.d,0))*10)/10:W;
+  let p=cbPick(D);
+  if(two&&!p.k.length&&D<=45){const k=KB.find(([,a,b])=>b>=D);p={k:[k[0]],msg:'束は締め込めるので一つ上の品番で。'}}
   out.innerHTML=`<div class="res"><div class="grid">
-    <div><div class="k">${two?'2本並べた幅（外接円）':'ケーブル外径'}</div><div class="v">${D}<small>mm</small></div></div>
+    <div><div class="k">${two?'束の太さ（目安）':'ケーブル外径'}</div><div class="v">${D}<small>mm</small></div></div>
     <div><div class="k">ケーブラー</div><div class="v">${p.k.join('／')||'—'}</div></div></div>
     <div class="row">${list.map(x=>`${esc(CABLES.find(c=>c.id===x.r.c).name)} ${x.r.s}sq（${x.d}mm）`).join(' ＋ ')}</div>
+    ${two?`<div class="row">断面積を足して丸に直した径。ただ並べた幅は ${W}mm。</div>`:''}
     ${p.msg?`<p class="note">${esc(p.msg)}</p>`:''}
-    ${two?`<p class="note" style="background:color-mix(in srgb,#a35a00 14%,transparent);color:#a35a00">2本抱かせは仕様の外。束が丸くないから締まりが甘くなりやすい。3本以上は別々に支持して。</p>`:''}
+    ${two?`<p class="note" style="background:color-mix(in srgb,#a35a00 14%,transparent);color:#a35a00">2本抱かせは仕様の外で、数字は実績から合わせた目安。締まりが甘くなりやすいので確認して。3本以上は別々に支持して。</p>`:''}
   </div>`;
 }
 function cablerBind(){
@@ -360,7 +365,7 @@ const TABLES=[
   {id:'pipe',cat:'配管・スリーブ',name:'管・スリーブの外径',desc:'VE・VP・VU・PF・CD・鋼管・紙ボイド・FEP の呼びと外径',kw:'管 外径 外形 内径 呼び スリーブ PF CD VE VP VU 鋼管 E C G ねじなし 薄鋼 厚鋼 紙ボイド ボイド スリーブ 富士ボイド フジボイド 北海ボイド ホッカイボイド FEP エフレックス スーパーエフレックス',body:pipeBody,bind:pipeBind},
   {id:'kan',cat:'配管・スリーブ',name:'ケーブル外径・管サイズ選定',tags:['管理向け'],desc:'CVT・FPT・CV・高圧CVTの仕上外径と、占積率32%/48%・1.5倍で選ぶ管のサイズ',kw:'ケーブル 仕上外径 外径 CVT FPT FP 耐火 CV 3C 4C 高圧 6600V 管 サイズ 選定 占積率 線積率 32% 48% 1.5倍 外接円 スリーブ 通るか',body:kanBody,bind:kanBind},
   {id:'crimp',cat:'圧着・接続',name:'圧着端子・スリーブの表',desc:'裸圧着端子・P・B、CE、リングスリーブ、T型コネクタ、スリム',kw:'圧着 端子 裸圧着 R形 Pスリーブ Bスリーブ CE 閉端 リングスリーブ T型 Tコネ コネクタ ダイス スリム 抱合範囲 ニチフ',body:crimpBody,bind:crimpBind},
-  {id:'cabler',cat:'支持金具',name:'ケーブラー選定（ネグロス）',desc:'ケーブル外径から K20〜K45 を選ぶ。2本抱かせ（ブランチ＋CVT8 など）も',kw:'ケーブラー ネグロス 支持金具 ダクター チャンネル K20 K25 K30 K35 K45 CVT ブランチ 2本',body:cablerBody,bind:cablerBind},
+  {id:'cabler',cat:'支持金具',name:'ケーブラー選定（ネグロス）',desc:'ケーブル外径から K20〜K45 を選ぶ。2本抱かせ（ブランチ＋CVT8 など）の目安も',kw:'ケーブラー ネグロス 支持金具 ダクター チャンネル K20 K25 K30 K35 K45 CVT ブランチ 2本',body:cablerBody,bind:cablerBind},
   {id:'negros',cat:'支持金具',name:'ネグロス支持金具の対応表',desc:'ケーブル・管と支持金具の組み合わせ',kw:'ネグロス 支持金具 サドル クリップ'},
 ];
 
