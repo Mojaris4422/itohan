@@ -220,6 +220,12 @@ function crimpTable(k){
   if(k==='t')return T(['コネクタ・ダイス','合計 sq','圧縮回数'],CR.TT.map(([s,a,b,n])=>[s,`〜 ${b}`,n?n+'回':'—']),'幹線と分岐を全部足して選ぶ。ダイスはコネクタと同じ名前、手動油圧式圧着工具。');
   return T(['サイズ','スリムを頼める端子'],Object.entries(CR.SLIM).sort((a,b)=>a[0]-b[0]).map(([a,v])=>[a,v.join('　')]),'主要なものだけ。後ろの数字はネジ径（5S＝M5 用のスリム）。');
 }
+// ボルトの太さとナットの対辺（スパナ・ソケットのサイズ）。現場でよく使うものだけ
+function boltBody(){
+  const rows=[['M5','','8'],['M6','','10'],['M8','','13'],['W3/8','3分（吊りボルト）','17'],['M10','','17'],['M12','','19'],['W1/2','4分（吊りボルト）','21'],['M16','','24']];
+  return `<div class="scroll" style="margin-top:12px"><table style="width:100%"><thead><tr><th>ボルト</th><th>ナット対辺</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="l"><b>${r[0]}</b>${r[1]?`<small style="color:var(--sub);margin-left:8px">${r[1]}</small>`:''}</td><td><b>${r[2]}</b> mm</td></tr>`).join('')}</tbody></table></div>
+  <p class="cap">対辺＝スパナ・ソケットのサイズ。W3/8 と M10 はどちらも 17mm。</p>`;
+}
 function crimpBody(){
   const cur=CRK.some(x=>x[0]===st.crimp)?st.crimp:'pb';
   return `<div class="chipsel" id="crSel">${CRK.map(([k,n])=>`<button type="button" data-c="${k}" aria-pressed="${k===cur}">${n}</button>`).join('')}</div><div id="crTbl">${crimpTable(cur)}</div><p class="cap">電線の太さと本数から出すなら <a href="../atchaku/">圧着maniaDX</a> へ。</p>`;
@@ -413,13 +419,14 @@ function ordBind(){
 }
 
 // ===== 早見表の一覧。足すときはここに1件足す（body が無いものは「準備中」）=====
-const CATS=['配管・スリーブ','ケーブル','圧着・接続','支持金具','幹線・ブレーカー'];
+const CATS=['配管・スリーブ','ケーブル','圧着・接続','支持金具','ボルト・ナット','幹線・ブレーカー'];
 const TABLES=[
   {id:'motor',cat:'幹線・ブレーカー',name:'電動機の幹線とブレーカー',desc:'200V 三相誘導電動機の総和から、幹線の太さ・遮断器・亘長',tags:['管理向け'],kw:'モーター 電動機 動力 幹線 ブレーカー 遮断器 MCCB 亘長 CV スターデルタ じか入れ 200V 三相 A12',body:motorBody,bind:motorBind},
   {id:'pipe',cat:'配管・スリーブ',name:'管・スリーブの外径',desc:'VE・VP・VU・PF・CD・鋼管・紙ボイド・FEP の呼びと外径',kw:'管 外径 外形 内径 呼び スリーブ PF CD VE VP VU 鋼管 E C G ねじなし 薄鋼 厚鋼 紙ボイド ボイド スリーブ 富士ボイド フジボイド 北海ボイド ホッカイボイド FEP エフレックス スーパーエフレックス',body:pipeBody,bind:pipeBind},
   {id:'kan',cat:'配管・スリーブ',name:'ケーブル外径・管サイズ選定',tags:['管理向け'],desc:'CVT・FPT・CV・高圧CVTの仕上外径と、占積率32%/48%・1.5倍で選ぶ管のサイズ',kw:'ケーブル 仕上外径 外径 CVT FPT FP 耐火 CV 3C 4C 高圧 6600V 管 サイズ 選定 占積率 線積率 32% 48% 1.5倍 外接円 スリーブ 通るか',body:kanBody,bind:kanBind},
   {id:'crimp',cat:'圧着・接続',name:'圧着端子・スリーブの表',desc:'裸圧着端子・P・B、CE、リングスリーブ、T型コネクタ、スリム',kw:'圧着 端子 裸圧着 R形 Pスリーブ Bスリーブ CE 閉端 リングスリーブ T型 Tコネ コネクタ ダイス スリム 抱合範囲 ニチフ',body:crimpBody,bind:crimpBind},
   {id:'cabler',cat:'支持金具',name:'ケーブラー',desc:'どのケーブルにどのケーブラーかの表と、支持箇所の数から発注リストを作る集計',kw:'ケーブラー 集計 発注 ネグロス 支持金具 ダクター チャンネル K15 K20 K25 K30 K35 K40 K45 K50 K55 K60 K65 K70 CVT ブランチ',body:cablerBody,bind:cablerBind},
+  {id:'bolt',cat:'ボルト・ナット',name:'ボルト径とナット対辺',desc:'M5〜M16、W3/8・W1/2 のナットに合うスパナ・ソケットのサイズ',kw:'ボルト ナット 対辺 二面幅 スパナ ソケット レンチ 吊りボルト 全ネジ 寸切 3分 4分 M10 W3/8',body:boltBody},
   {id:'negros',cat:'支持金具',name:'ネグロス支持金具の対応表',desc:'ケーブル・管と支持金具の組み合わせ',kw:'ネグロス 支持金具 サドル クリップ'},
 ];
 
