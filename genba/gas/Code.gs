@@ -13,25 +13,38 @@
 // 合言葉はここ（スプレッドシート側）でだけ確かめる。ページとリポジトリには答えを書かない（README「現場の情報と合言葉」）。
 // 班の合言葉が合わないと、現場の情報は何も返さない。済にする・消す・並べ替え・現場の設定（足す・名前を直す・終わらせる・くり返し作業・階を直す）は職長の合言葉が合うときだけ。
 
+// ── v2（2026-12-16）：このファイルをなるべく直さなくて済む作り ──
+//  ・優先度は文字で持つ（""／優先／最優先。昔の「急ぎ」は優先として扱う）。段の名前を増やしても画面側だけで済む
+//  ・やること・現場・メモに「その他」欄（JSON）がある。画面が新しい項目を持ちたくなったら、ここに入れればいい
+//  ・やることを直すのは「set」1本（文字・優先度・くり返し・階・並び・その他）
+//  ・現場メモ（現場ごとのまとまったメモ）。編集は「みんな」か「職長」を選べる。消すのは職長だけ
+//  ・返すデータに v:2 を付ける。画面は v を見て新しい機能をオンにする（古い Code.gs のままでも画面は今までどおり動く）
+
 const SS_ID = ""; // ← 伊藤班ツールデータベースのID
 
+const VERSION = 2;
 const SH = {
   pass: { name: "合言葉", head: ["種類", "合言葉（ここだけに書く）"] },
-  site: { name: "現場リスト", head: ["現場", "使う（×で非表示）", "足した人", "足した日時"] },
-  todo: { name: "やることリスト", head: ["ID", "現場", "内容", "急ぎ", "状態", "並び", "くり返し", "階", "回数", "前回",
-    "足した人", "足した日時", "状態を変えた人", "状態を変えた日時"] },
+  site: { name: "現場リスト", head: ["現場", "使う（×で非表示）", "足した人", "足した日時", "その他"] },
+  todo: { name: "やることリスト", head: ["ID", "現場", "内容", "優先度", "状態", "並び", "くり返し", "階", "回数", "前回",
+    "足した人", "足した日時", "状態を変えた人", "状態を変えた日時", "その他"] },
+  memo: { name: "現場メモ", head: ["ID", "現場", "題", "本文", "編集", "並び", "状態", "足した人", "足した日時", "直した人", "直した日時", "その他"] },
   rep:  { name: "上がり報告", head: ["送った日時", "日付", "名前", "現場", "上がり時刻", "状況", "終わったこと", "途中のこと",
     "ほかにやったこと", "足りないもの", "あれば何ができる", "残材", "ひとこと", "ID", "残材（展開）"] },
 };
 // やることリストの列（1から数える）
-const C = { id: 1, site: 2, text: 3, urgent: 4, state: 5, order: 6, rep: 7, floor: 8, count: 9, last: 10, by: 11, at: 12, sBy: 13, sAt: 14 };
+const C = { id: 1, site: 2, text: 3, urgent: 4, state: 5, order: 6, rep: 7, floor: 8, count: 9, last: 10, by: 11, at: 12, sBy: 13, sAt: 14, x: 15 };
+// 現場メモの列（1から数える）
+const M = { id: 1, site: 2, title: 3, body: 4, who: 5, order: 6, state: 7, by: 8, at: 9, eBy: 10, eAt: 11, x: 12 };
 const STATES = ["未", "やりかけ", "材料待ち", "段取り待ち", "確認待ち"]; // みんなが付けられる状態（済・消は職長だけ）
 const KEEP_DONE_DAYS = 3;  // 済になってから何日まで画面に出すか
 const REPORT_DAYS = 3;     // 何日前までの報告を画面に出すか
 
 function ss_() { return SS_ID ? SpreadsheetApp.openById(SS_ID) : SpreadsheetApp.getActiveSpreadsheet(); }
 
+const sheets_ = {};
 function sheet_(k) {
+  if (sheets_[k]) return sheets_[k];
   const ss = ss_();
   let sh = ss.getSheetByName(SH[k].name);
   if (!sh) {
@@ -39,7 +52,15 @@ function sheet_(k) {
     sh.getRange(1, 1, 1, SH[k].head.length).setValues([SH[k].head]).setFontWeight("bold");
     sh.setFrozenRows(1);
     if (k === "pass") sh.getRange(2, 1, 2, 2).setValues([["班の合言葉", ""], ["職長の合言葉", ""]]);
+  } else if (k !== "pass" && k !== "rep") {
+    // 前からあるシートは見出しだけ今の形にそろえる（足りない列を足す・「急ぎ」→「優先度」）。中身はそのまま
+    const n = SH[k].head.length, cur = sh.getRange(1, 1, 1, n).getValues()[0];
+    if (cur.some((v, i) => String(v) !== SH[k].head[i])) {
+      if (sh.getMaxColumns() < n) sh.insertColumnsAfter(sh.getMaxColumns(), n - sh.getMaxColumns());
+      sh.getRange(1, 1, 1, n).setValues([SH[k].head]).setFontWeight("bold");
+    }
   }
+  sheets_[k] = sh;
   return sh;
 }
 
@@ -53,6 +74,18 @@ function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
+// 優先度：昔の「急ぎ」は「優先」として読む
+const pri_ = v => { const x = String(v || "").trim(); return x === "急ぎ" ? "優先" : x.slice(0, 10); };
+// その他（JSON）：壊れていたら空として扱う。足すときは上書きでなく混ぜる
+const x_ = v => { try { const o = JSON.parse(String(v || "") || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } };
+function mergeX_(cur, add) {
+  const o = x_(cur);
+  if (add && typeof add === "object") Object.keys(add).slice(0, 30).forEach(k => {
+    if (add[k] === null || add[k] === "") delete o[k]; else o[String(k).slice(0, 30)] = add[k];
+  });
+  const j = JSON.stringify(o);
+  return j === "{}" ? "" : j.slice(0, 5000);
+}
 const t_ = v => (v instanceof Date) ? v.getTime() : (v ? new Date(v).getTime() : 0);
 const s_ = (v, max) => String(v == null ? "" : v).trim().slice(0, max || 200);
 
@@ -67,11 +100,14 @@ function auth_(p, lp) {
 // 画面に出すデータをまとめて返す
 function data_(level) {
   const now = Date.now();
-  const sites = rows_(sheet_("site")).filter(r => r[0] && String(r[1]).trim() !== "×").map(r => String(r[0]));
+  const siteRows = rows_(sheet_("site")).filter(r => r[0] && String(r[1]).trim() !== "×");
+  const sites = siteRows.map(r => String(r[0]));
+  const siteX = {};
+  siteRows.forEach(r => { const o = x_(r[4]); if (Object.keys(o).length) siteX[String(r[0])] = o; });
   const todos = rows_(sheet_("todo"))
     .filter(r => r[0] && r[C.state - 1] !== "消" && (r[C.state - 1] !== "済" || now - t_(r[C.sAt - 1]) < KEEP_DONE_DAYS * 864e5))
     .map(r => ({ id: String(r[C.id - 1]), site: String(r[C.site - 1]), text: String(r[C.text - 1]),
-      urgent: r[C.urgent - 1] === "急ぎ", state: String(r[C.state - 1] || "未"), order: Number(r[C.order - 1]) || 0,
+      urgent: !!pri_(r[C.urgent - 1]), pri: pri_(r[C.urgent - 1]), x: x_(r[C.x - 1]), state: String(r[C.state - 1] || "未"), order: Number(r[C.order - 1]) || 0,
       rep: String(r[C.rep - 1] || ""), floor: Number(r[C.floor - 1]) || 0, count: Number(r[C.count - 1]) || 0, last: t_(r[C.last - 1]),
       by: String(r[C.by - 1]), at: t_(r[C.at - 1]), sBy: String(r[C.sBy - 1]), sAt: t_(r[C.sAt - 1]) }));
   const reports = rows_(sheet_("rep"))
@@ -80,10 +116,23 @@ function data_(level) {
       status: String(r[5]), done: String(r[6]), partial: String(r[7]), other: String(r[8]),
       need: String(r[9]), can: String(r[10]), zan: String(r[11]), note: String(r[12]), zanX: String(r[14] || "") }))
     .reverse();
-  return { ok: true, leader: level === 2, sites, todos, reports };
+  const memos = rows_(sheet_("memo"))
+    .filter(r => r[0] && r[M.state - 1] !== "消" && sites.indexOf(String(r[M.site - 1])) >= 0)
+    .map(r => ({ id: String(r[M.id - 1]), site: String(r[M.site - 1]), title: String(r[M.title - 1]), body: String(r[M.body - 1]),
+      who: String(r[M.who - 1] || "みんな"), order: Number(r[M.order - 1]) || 0, by: String(r[M.by - 1]), at: t_(r[M.at - 1]),
+      eBy: String(r[M.eBy - 1]), eAt: t_(r[M.eAt - 1]), x: x_(r[M.x - 1]) }));
+  return { ok: true, v: VERSION, leader: level === 2, sites, siteX, todos, reports, memos };
 }
 
 function findTodo_(sh, id) {
+  const n = sh.getLastRow();
+  if (n < 2 || !id) return 0;
+  const ids = sh.getRange(2, 1, n - 1, 1).getValues();
+  for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === id) return i + 2;
+  return 0;
+}
+
+function findMemo_(sh, id) {
   const n = sh.getLastRow();
   if (n < 2 || !id) return 0;
   const ids = sh.getRange(2, 1, n - 1, 1).getValues();
@@ -140,7 +189,7 @@ function apply_(op, level) {
       const r = list.findIndex(x => String(x[0]) === from);
       if (r < 0) return;
       sh.getRange(r + 2, 1).setValue(to);
-      [["todo", C.site], ["rep", 4]].forEach(([k, col]) => {
+      [["todo", C.site], ["rep", 4], ["memo", M.site]].forEach(([k, col]) => {
         const s2 = sheet_(k), n = s2.getLastRow();
         if (n < 2) return;
         const rg = s2.getRange(2, col, n - 1, 1), v = rg.getValues();
@@ -158,10 +207,10 @@ function apply_(op, level) {
       const rep = op.rep === "階" || op.rep === "回" ? op.rep : "";
       if (rep && level < 2) return; // くり返し作業を入れるのは職長だけ
       const row = [];
-      row[C.id - 1] = id; row[C.site - 1] = site; row[C.text - 1] = text; row[C.urgent - 1] = op.urgent ? "急ぎ" : "";
+      row[C.id - 1] = id; row[C.site - 1] = site; row[C.text - 1] = text; row[C.urgent - 1] = op.pri !== undefined ? pri_(op.pri) : (op.urgent ? "優先" : "");
       row[C.state - 1] = "未"; row[C.order - 1] = Number(op.order) || Date.now(); row[C.rep - 1] = rep;
       row[C.floor - 1] = rep === "階" ? (Number(op.floor) || 1) : ""; row[C.count - 1] = rep ? 0 : ""; row[C.last - 1] = "";
-      row[C.by - 1] = name; row[C.at - 1] = new Date(); row[C.sBy - 1] = ""; row[C.sAt - 1] = "";
+      row[C.by - 1] = name; row[C.at - 1] = new Date(); row[C.sBy - 1] = ""; row[C.sAt - 1] = ""; row[C.x - 1] = mergeX_("", op.x);
       sh.appendRow(row);
       return;
     }
@@ -177,7 +226,68 @@ function apply_(op, level) {
     case "urgent": {
       const sh = sheet_("todo");
       const row = findTodo_(sh, s_(op.id, 40));
-      if (row) sh.getRange(row, C.urgent).setValue(op.urgent ? "急ぎ" : "");
+      if (row) sh.getRange(row, C.urgent).setValue(op.urgent ? "優先" : "");
+      return;
+    }
+    case "set": { // やることを直す（v2）。文字・優先度・その他はみんな、くり返し・階は職長だけ。並びは職長か、優先度を変えるとき
+      const sh = sheet_("todo");
+      const row = findTodo_(sh, s_(op.id, 40));
+      if (!row) return;
+      const r = sh.getRange(row, 1, 1, SH.todo.head.length).getValues()[0];
+      if (op.text !== undefined && s_(op.text, 120)) r[C.text - 1] = s_(op.text, 120);
+      if (op.pri !== undefined) r[C.urgent - 1] = pri_(op.pri);
+      if (op.order !== undefined && (level === 2 || op.pri !== undefined)) r[C.order - 1] = Number(op.order) || 0;
+      if (level === 2 && op.rep !== undefined) {
+        const rep = op.rep === "階" || op.rep === "回" ? op.rep : "";
+        r[C.rep - 1] = rep;
+        if (rep && r[C.count - 1] === "") r[C.count - 1] = 0;
+        if (rep !== "階") r[C.floor - 1] = "";
+      }
+      if (level === 2 && op.floor !== undefined && r[C.rep - 1] === "階") r[C.floor - 1] = Number(op.floor) || 1;
+      if (op.x !== undefined) r[C.x - 1] = mergeX_(r[C.x - 1], op.x);
+      sh.getRange(row, 1, 1, r.length).setValues([r]);
+      return;
+    }
+    case "siteSet": { // 現場ごとの設定（その他欄・職長だけ）。階の情報などをあとから持たせる用
+      if (level < 2) return;
+      const sh = sheet_("site");
+      const r = rows_(sh).findIndex(x => String(x[0]) === s_(op.site, 40));
+      if (r >= 0) sh.getRange(r + 2, 5).setValue(mergeX_(sh.getRange(r + 2, 5).getValue(), op.x));
+      return;
+    }
+    case "memoAdd": { // 現場メモを足す。「職長だけ直せる」にするのは職長だけ
+      const id = s_(op.id, 40), site = s_(op.site, 40), title = s_(op.title, 60);
+      if (!id || !site || !title) return;
+      const sh = sheet_("memo");
+      if (findMemo_(sh, id)) return;
+      const row = [];
+      row[M.id - 1] = id; row[M.site - 1] = site; row[M.title - 1] = title; row[M.body - 1] = s_(op.body, 8000);
+      row[M.who - 1] = op.who === "職長" && level === 2 ? "職長" : "みんな"; row[M.order - 1] = Number(op.order) || Date.now();
+      row[M.state - 1] = ""; row[M.by - 1] = name; row[M.at - 1] = new Date(); row[M.eBy - 1] = ""; row[M.eAt - 1] = "";
+      row[M.x - 1] = mergeX_("", op.x);
+      sh.appendRow(row);
+      return;
+    }
+    case "memoSet": { // 現場メモを直す。「職長」のメモは職長だけ。編集できる人を変えるのも職長だけ
+      const sh = sheet_("memo");
+      const row = findMemo_(sh, s_(op.id, 40));
+      if (!row) return;
+      const r = sh.getRange(row, 1, 1, SH.memo.head.length).getValues()[0];
+      if (r[M.who - 1] === "職長" && level < 2) return;
+      if (op.title !== undefined && s_(op.title, 60)) r[M.title - 1] = s_(op.title, 60);
+      if (op.body !== undefined) r[M.body - 1] = s_(op.body, 8000);
+      if (op.who !== undefined && level === 2) r[M.who - 1] = op.who === "職長" ? "職長" : "みんな";
+      if (op.order !== undefined && level === 2) r[M.order - 1] = Number(op.order) || 0;
+      if (op.x !== undefined) r[M.x - 1] = mergeX_(r[M.x - 1], op.x);
+      r[M.eBy - 1] = name; r[M.eAt - 1] = new Date();
+      sh.getRange(row, 1, 1, r.length).setValues([r]);
+      return;
+    }
+    case "memoDel": { // 現場メモを消す（職長だけ）。シートには「消」で残る
+      if (level < 2) return;
+      const sh = sheet_("memo");
+      const row = findMemo_(sh, s_(op.id, 40));
+      if (row) sh.getRange(row, M.state, 1, 1).setValue("消");
       return;
     }
     case "order": { // 並べ替え（職長だけ）。ids の順に 並び を振り直す

@@ -66,13 +66,22 @@ h1 small{display:block;font-size:12.5px;font-weight:500;opacity:.9;margin-top:4p
 .inbox:focus-within{outline:3px solid var(--g);outline-offset:1px}
 .addrow .urg{flex:none;border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:999px;min-height:32px;padding:0 9px;font-size:12.5px;font-weight:700;white-space:nowrap}
 .addrow .urg[aria-pressed=true]{background:var(--ng);border-color:var(--ng);color:#fff}
+.addrow .urg.p2[aria-pressed=true]{background:#f08c00;border-color:#f08c00;color:#2a1600}
 .addrow .rp[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
 .addrow .go{flex:none;width:52px;min-height:46px;border:0;border-radius:12px;background:var(--g);color:#fff;font-size:28px;font-weight:500;line-height:1;display:flex;align-items:center;justify-content:center}
 
 /* やることリスト（1件1行に詰める） */
 .todos{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .todo{border:1px solid var(--line);border-radius:9px;background:var(--card)}
-.todo.urgent{border-left:4px solid var(--ng)}
+.todo.p1{border-left:4px solid var(--ng)}
+.todo.p2{border-left:4px solid #f08c00}
+.todo.p2 .urgmk{color:light-dark(#b25e00,#ffb547)}
+.prig{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.prig button{border:0!important;border-radius:0!important;border-left:1px solid var(--line)!important}
+.prig button:first-child{border-left:0!important}
+.prig button.p1[aria-pressed=true]{background:var(--ng);color:#fff}
+.prig button.p2[aria-pressed=true]{background:#f08c00;color:#2a1600}
+.prig button[aria-pressed=true]:not(.p1):not(.p2){background:var(--ink);color:var(--bg)}
 .todo .row{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:5px 8px;min-height:42px;text-align:left}
 .todo .t{flex:1;line-height:1.35;font-weight:700;font-size:15px;word-break:break-word}
 .mk{flex:none;min-width:38px;height:24px;border-radius:6px;font-size:11.5px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2px solid var(--line);color:var(--sub)}
@@ -144,6 +153,16 @@ dialog .chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:
 dialog .chk input{width:22px;height:22px}
 dialog .fl{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:var(--sub)}
 dialog .fl input{width:90px!important;text-align:center}
+#memoB{display:block;width:100%;margin-top:8px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:42vh;font:inherit;font-size:15px;line-height:1.5;resize:vertical;color:var(--ink)}
+.memos{display:grid;gap:4px}
+.memo{border:1px solid var(--line);border-radius:9px}
+.memo .mh{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;padding:6px 10px;min-height:44px;text-align:left;color:var(--ink)}
+.memo .mt{flex:1;font-weight:700;font-size:15px;word-break:break-word}
+.memo .mh small{color:var(--sub);font-size:12px;white-space:nowrap}
+.memo .chev{color:var(--sub);font-size:11px}
+.memo .mb{padding:0 10px 10px;border-top:1px dashed var(--line);display:grid;gap:8px}
+.memo pre{margin:8px 0 0;font:inherit;font-size:14.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.memo .acts button{min-height:38px}
 #tmplList{display:grid;gap:2px;max-height:55vh;overflow:auto}
 #tmplList .tr{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:4px 0}
 #tmplList .tr:first-child{border-top:0}
@@ -209,6 +228,14 @@ footer button{border:0;background:none;color:var(--sub);text-decoration:underlin
   <p style="margin:8px 0 0">終わらせた現場は画面から消えます。データはスプレッドシートに残り、「現場リスト」の × を消せば戻ります</p>
 </form></dialog>
 
+<dialog id="memoDlg"><form method="dialog">
+  <h3 id="memoH">メモを足す</h3>
+  <input id="memoT" autocomplete="off" maxlength="60" placeholder="題（例：共用電灯の回路）" aria-label="題">
+  <textarea id="memoB" maxlength="8000" placeholder="本文（改行そのまま残ります）" aria-label="本文"></textarea>
+  <label class="chk" id="memoWhoBox"><input type="checkbox" id="memoWho"> 職長だけ直せるようにする</label>
+  <div class="btns"><button value="cancel" type="submit">やめる</button><button class="ok" value="ok" type="submit">保存</button></div>
+</form></dialog>
+
 <dialog id="tmplDlg"><form method="dialog">
   <h3>くり返し作業</h3>
   <p>入れるものにチェック。階の作業は、今やる階を入れてください（済にすると次の階へ）</p>
@@ -252,7 +279,7 @@ const TMPL = [
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const blank = () => ({ name: "", site: "", data: { sites: [], todos: [], reports: [] }, leader: false, outbox: [], drafts: {}, sync: { at: 0, err: "" } });
+const blank = () => ({ name: "", site: "", data: { sites: [], todos: [], reports: [], memos: [], siteX: {}, v: 0 }, leader: false, outbox: [], drafts: {}, sync: { at: 0, err: "" } });
 let st = blank();
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) st = Object.assign(st, s); } catch (e) {}
 let pass = { p: "", lp: "" };
@@ -260,9 +287,17 @@ try { pass = Object.assign(pass, JSON.parse(localStorage.getItem(PASS_KEY) || "n
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const savePass = () => { try { localStorage.setItem(PASS_KEY, JSON.stringify(pass)); } catch (e) {} };
 const isLeader = () => !API_URL || st.leader;
+// 送り先の Code.gs が v2 以上なら、優先度の二段階・現場メモなどの新しい機能を使う（送り先なしのときも使う）
+const v2 = () => !API_URL || (st.data.v || 0) >= 2;
+const fromServer = o => ({ sites: o.sites || [], todos: o.todos || [], reports: o.reports || [], memos: o.memos || [], siteX: o.siteX || {}, v: o.v || 1 });
+if (!st.data.memos) st.data.memos = [];
+// 優先度：最優先・優先・なし。リストは段ごと（最優先→優先→なし）、段の中は並びの順
+const PRI = ["最優先", "優先"];
+const priOf = t => t.pri !== undefined ? (t.pri === "急ぎ" ? "優先" : t.pri) : (t.urgent ? "優先" : "");
+const priRank = t => { const i = PRI.indexOf(priOf(t)); return i < 0 ? PRI.length : i; };
 
 // ===== 画面の状態 =====
-let openId = "", sorting = false, newUrgent = false, newRep = "", busy = false;
+let openId = "", openMemo = "", sorting = false, newPri = "", newRep = "", busy = false;
 // 屋上（R階）は 100 として持つ。表示は「RF」。入力は「R」でも数字でもOK
 const ROOF = 100;
 const fl = f => (f >= ROOF ? "R" : String(f || 1)) + "F";
@@ -284,12 +319,24 @@ function applyLocal(op) {
     d.sites = d.sites.map(s => s === op.site ? op.to : s);
     d.todos.forEach(t => { if (t.site === op.site) t.site = op.to; });
     d.reports.forEach(r => { if (r.site === op.site) r.site = op.to; });
+    d.memos.forEach(m => { if (m.site === op.site) m.site = op.to; });
   }
-  if (op.a === "add") d.todos.push({ id: op.id, site: op.site, text: op.text, urgent: !!op.urgent, state: "未", order: op.order,
+  if (op.a === "add") d.todos.push({ id: op.id, site: op.site, text: op.text, pri: op.pri !== undefined ? op.pri : (op.urgent ? "優先" : ""), urgent: !!(op.pri || op.urgent), state: "未", order: op.order,
     rep: op.rep || "", floor: op.rep === "階" ? (op.floor || 1) : 0, count: 0, last: 0, by: op.name, at: now });
   if (op.a === "edit") { const t = find(op.id); if (t) { if (op.text) t.text = op.text; if (op.floor) t.floor = op.floor; } }
   if (op.a === "state") { const t = find(op.id); if (op.state === "消") d.todos = d.todos.filter(x => x.id !== op.id); else setState(t, op.state); }
-  if (op.a === "urgent") { const t = find(op.id); if (t) t.urgent = !!op.urgent; }
+  if (op.a === "urgent") { const t = find(op.id); if (t) { t.urgent = !!op.urgent; t.pri = op.urgent ? "優先" : ""; } }
+  if (op.a === "set") {
+    const t = find(op.id); if (!t) return;
+    if (op.text) t.text = op.text;
+    if (op.pri !== undefined) { t.pri = op.pri; t.urgent = !!op.pri; }
+    if (op.order !== undefined) t.order = op.order;
+    if (op.rep !== undefined) { t.rep = op.rep; if (op.rep !== "階") t.floor = 0; }
+    if (op.floor !== undefined && t.rep === "階") t.floor = op.floor;
+  }
+  if (op.a === "memoAdd") d.memos.push({ id: op.id, site: op.site, title: op.title, body: op.body || "", who: op.who === "職長" ? "職長" : "みんな", order: op.order, by: op.name, at: now, eBy: "", eAt: 0 });
+  if (op.a === "memoSet") { const m = d.memos.find(x => x.id === op.id); if (m) { if (op.title) m.title = op.title; if (op.body !== undefined) m.body = op.body; if (op.who) m.who = op.who; m.eBy = op.name; m.eAt = now; } }
+  if (op.a === "memoDel") d.memos = d.memos.filter(x => x.id !== op.id);
   if (op.a === "order") op.ids.forEach((id, i) => { const t = find(id); if (t) t.order = i + 1; });
   if (op.a === "report") {
     (op.doneIds || []).forEach(id => setState(find(id), "確認待ち"));
@@ -319,7 +366,7 @@ async function flush() {
     st.outbox = st.outbox.slice(ops.length);
     if (pass.lp && !o.leader) { pass.lp = ""; savePass(); toast("職長の合言葉がちがいます"); }
     st.leader = !!o.leader;
-    st.data = { sites: o.sites || [], todos: o.todos || [], reports: o.reports || [] };
+    st.data = fromServer(o);
     st.outbox.forEach(applyLocal); // 送っている間に増えた操作をのせ直す
     st.sync = { at: Date.now(), err: "" };
   } catch (e) {
@@ -348,7 +395,7 @@ $("gate").addEventListener("submit", async e => {
     const o = await r.json();
     if (o.ok) {
       pass = { p, lp: "" }; savePass();
-      st.leader = false; st.data = { sites: o.sites || [], todos: o.todos || [], reports: o.reports || [] };
+      st.leader = false; st.data = fromServer(o);
       st.sync = { at: Date.now(), err: "" }; save();
       $("gatePass").value = "";
       render();
@@ -412,6 +459,14 @@ function siteCfg() {
   };
   d.returnValue = ""; d.showModal();
 }
+// 足す欄の優先度ボタン（v2：なし→優先→最優先、それより前：急ぎのオン・オフ）
+function priBtn() { return !v2() ? (newPri ? "☑ 急ぎ" : "☐ 急ぎ") : newPri ? `☑ ${newPri}` : "☐ 優先"; }
+// 優先度を変えたら、その段の一番上に動かす（外したときも、優先なしの段の一番上）
+function setPri(t, p) {
+  const tier = st.data.todos.filter(x => x.site === st.site && x.id !== t.id && x.state !== "済" && !x.rep && priOf(x) === p);
+  const order = Math.min(t.order || 0, ...tier.map(x => x.order || 0)) - 1;
+  act({ a: "set", id: t.id, pri: p, order });
+}
 function nextOrder() { return Math.max(0, ...st.data.todos.filter(t => t.site === st.site).map(t => t.order || 0)) + 1; }
 // この現場の「階」の作業で一番上の階（足すときの初期値）
 function curFloor() { return Math.max(0, ...st.data.todos.filter(t => t.site === st.site && t.rep === "階" && t.floor < ROOF).map(t => t.floor || 0)); }
@@ -433,6 +488,7 @@ function tmplDlg() {
       if (!d.querySelector(`[data-ti="${i}"]`).checked) return;
       const fi = d.querySelector(`[data-tf="${i}"]`);
       const floor = fi ? parseFloor(fi.value) : 0;
+      if (x.old && v2()) return act({ a: "set", id: x.old.id, rep: x.rep, ...(x.rep === "階" ? { floor } : {}) });
       if (x.old) act({ a: "state", id: x.old.id, state: "消" });
       act({ a: "add", id: uid(), site: st.site, text: x.text, rep: x.rep, floor, order: x.old ? x.old.order : nextOrder() });
     });
@@ -515,7 +571,7 @@ function siteTodos() {
   const all = st.data.todos.filter(t => t.site === st.site);
   const byOrder = (a, b) => ((a.order || 0) - (b.order || 0)) || (a.at - b.at);
   const tIdx = t => { const i = TMPL.findIndex(x => x.text === t.text); return i < 0 ? TMPL.length : i; };
-  const todo = all.filter(t => t.state !== "済" && !t.rep).sort(byOrder);
+  const todo = all.filter(t => t.state !== "済" && !t.rep).sort((a, b) => (priRank(a) - priRank(b)) || byOrder(a, b));
   const reps = all.filter(t => t.state !== "済" && t.rep).sort((a, b) => (tIdx(a) - tIdx(b)) || byOrder(a, b));
   const done = all.filter(t => t.state === "済").sort((a, b) => b.sAt - a.sAt);
   return { open: [...todo, ...reps], todo, reps, done };
@@ -543,7 +599,8 @@ function todoLi(t) {
       <div class="acts">
         ${boss && t.state !== "済" ? `<button type="button" class="ok" data-fin>済にする${nextF}</button>` : ""}
         ${boss && t.state === "済" ? `<button type="button" data-st2="未">未にもどす</button>` : ""}
-        <button type="button" data-urg>${t.urgent ? "急ぎを外す" : "急ぎにする"}</button>
+        ${t.rep ? "" : v2() ? `<span class="prig">${[...PRI, ""].map(p => `<button type="button" data-pri="${p}" aria-pressed="${priOf(t) === p}" class="${p === "最優先" ? "p1" : p === "優先" ? "p2" : ""}">${p || "なし"}</button>`).join("")}</span>`
+          : `<button type="button" data-urg>${t.urgent ? "急ぎを外す" : "急ぎにする"}</button>`}
         <button type="button" data-edit>直す</button>
         ${boss && t.rep === "階" ? `<button type="button" data-floor>階を直す</button>` : ""}
         ${boss ? `<button type="button" class="del" data-del>消す</button>` : ""}
@@ -551,12 +608,58 @@ function todoLi(t) {
       <div class="meta">足した：${esc(t.by)} ${md(t.at)}${t.sBy ? `　状態：${esc(t.sBy)} ${md(t.sAt)}` : ""}</div>
     </div>`;
   }
-  return `<li class="todo s-${esc(t.state)}${t.urgent && t.state !== "済" ? " urgent" : ""}" data-id="${esc(t.id)}">
+  const pr = t.state === "済" ? "" : priOf(t);
+  const pc = pr === "最優先" ? " p1" : pr ? " p2" : "";
+  const pm = !pr ? "" : v2() ? (pr === "最優先" ? "最" : "優") : "急";
+  return `<li class="todo s-${esc(t.state)}${pc}" data-id="${esc(t.id)}">
     <div class="row" ${sorting ? "" : `role="button" tabindex="0" data-open`} aria-expanded="${openId === t.id}">
       <span class="mk">${STATE_LABEL[t.state] || ""}</span>
-      ${t.urgent && t.state !== "済" ? `<span class="urgmk">急</span>` : ""}
+      ${pm ? `<span class="urgmk">${pm}</span>` : ""}
       <span class="t">${esc(t.text)}</span>${badge}${end}
     </div>${panel}</li>`;
+}
+
+// ===== 現場メモ（現場ごとのまとまったメモ。あとで見返す用）=====
+const memoCan = m => m.who !== "職長" || isLeader();
+function memoCard() {
+  const ms = (st.data.memos || []).filter(m => m.site === st.site).sort((a, b) => ((a.order || 0) - (b.order || 0)) || (a.at - b.at));
+  return `<section class="card">
+    <h2>🗒 現場メモ <small>${ms.length ? `${ms.length}件` : ""}</small><span class="sp"></span><button type="button" id="memoAdd">＋ メモ</button></h2>
+    ${ms.length ? `<div class="memos">${ms.map(m => {
+      const on = openMemo === m.id;
+      const n = (m.body.match(/\n/g) || []).length + (m.body ? 1 : 0);
+      return `<div class="memo${on ? " on" : ""}">
+        <button type="button" class="mh" data-memo="${esc(m.id)}" aria-expanded="${on}">
+          <span class="mt">${esc(m.title)}</span>${m.who === "職長" ? `<span class="lock" title="職長だけ直せる">🔒</span>` : ""}<small>${n}行</small><span class="chev">${on ? "▲" : "▼"}</span>
+        </button>
+        ${on ? `<div class="mb">
+          ${m.body ? `<pre>${esc(m.body)}</pre>` : `<div class="empty" style="padding:6px 0">本文なし</div>`}
+          <div class="acts">
+            <button type="button" data-mcopy="${esc(m.id)}">コピー</button>
+            ${memoCan(m) ? `<button type="button" data-medit="${esc(m.id)}">直す</button>` : ""}
+            ${isLeader() ? `<button type="button" class="del" data-mdel="${esc(m.id)}">消す</button>` : ""}
+          </div>
+          <div class="meta">足した：${esc(m.by)} ${md(m.at)}${m.eBy ? `　直した：${esc(m.eBy)} ${md(m.eAt)}` : ""}${m.who === "職長" ? "　🔒職長だけ直せる" : ""}</div>
+        </div>` : ""}
+      </div>`;
+    }).join("")}</div>` : `<div class="empty">回路の割り振りや、建築に頼むことのまとめなど、あとで見返すメモをここに置けます</div>`}
+  </section>`;
+}
+function memoDlg(m) {
+  const d = $("memoDlg");
+  $("memoH").textContent = m ? "メモを直す" : "メモを足す";
+  $("memoT").value = m ? m.title : ""; $("memoB").value = m ? m.body : "";
+  $("memoWhoBox").hidden = !isLeader(); $("memoWho").checked = !!m && m.who === "職長";
+  d.onclose = () => {
+    if (d.returnValue !== "ok") return;
+    if (!st.name) return askName();
+    const title = $("memoT").value.trim().slice(0, 60), body = $("memoB").value.replace(/\s+$/, "").slice(0, 8000);
+    if (!title) return toast("題を入れてください");
+    const who = isLeader() && $("memoWho").checked ? "職長" : "みんな";
+    if (m) act({ a: "memoSet", id: m.id, title, body, ...(isLeader() ? { who } : {}) });
+    else { const id = uid(); openMemo = id; act({ a: "memoAdd", id, site: st.site, title, body, who, order: Date.now() }); }
+  };
+  d.returnValue = ""; d.showModal(); setTimeout(() => (m ? $("memoB") : $("memoT")).focus(), 50);
 }
 
 function render() {
@@ -597,7 +700,7 @@ function render() {
     <form class="addrow" id="addForm">
       <div class="inbox">
         <input id="newTodo" placeholder="例：3F 天井スリーブ" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="やることを足す">
-        <button type="button" class="urg" id="urg" aria-pressed="${newUrgent}">${newUrgent ? "☑ 急ぎ" : "☐ 急ぎ"}</button>
+        <button type="button" class="urg${newPri === "優先" ? " p2" : ""}" id="urg" aria-pressed="${!!newPri}">${priBtn()}</button>
         ${boss ? `<button type="button" class="urg rp" id="rp" aria-pressed="${!!newRep}" aria-label="くり返し">${REP_LABEL[newRep]}</button>` : ""}
       </div>
       <button class="go" type="submit" aria-label="足す">＋</button>
@@ -608,6 +711,8 @@ function render() {
     ${done.length && !sorting ? `<details class="donebox"${done.some(t => t.id === openId) ? " open" : ""}><summary>済 ${done.length}件（最近の分）</summary><ul class="todos">${done.map(todoLi).join("")}</ul></details>` : ""}
     ${sorting ? "" : `<div class="hint">いつでも更新OK。項目をタップで状態を変える・直す${boss ? "・済にする・消す" : ""}</div>`}
   </section>
+
+  ${v2() && !sorting ? memoCard() : ""}
 
   <section class="card">
     <h2>🏁 今日の上がり報告 <small>${today()} ${esc(st.site)}</small></h2>
@@ -694,11 +799,20 @@ document.addEventListener("click", async e => {
   if (b.id === "addSite") return addSite();
   if (b.id === "cfgSite") return siteCfg();
   if (b.id === "bossBtn") return bossMode();
-  if (ds.site !== undefined) { st.site = ds.site; openId = ""; sorting = false; save(); return render(); }
+  if (ds.site !== undefined) { st.site = ds.site; openId = ""; openMemo = ""; sorting = false; save(); return render(); }
+  if (b.id === "memoAdd") return memoDlg(null);
+  if (ds.memo !== undefined) { openMemo = openMemo === ds.memo ? "" : ds.memo; return render(); }
+  const mm = (ds.mcopy || ds.medit || ds.mdel) && st.data.memos.find(x => x.id === (ds.mcopy || ds.medit || ds.mdel));
+  if (mm && ds.mcopy) return toast(await copy(`【${mm.title}】\n${mm.body}`) ? "コピーしました" : "コピーできませんでした");
+  if (mm && ds.medit) return memoDlg(mm);
+  if (mm && ds.mdel) { if (confirm(`メモ「${mm.title}」を消しますか？`)) { openMemo = ""; act({ a: "memoDel", id: mm.id }); } return; }
   if (b.id === "dlgR") { $("dlgI").value = "R"; return; }
   if (ds.roof !== undefined) { const i = document.querySelector(`[data-tf="${ds.roof}"]`); if (i) i.value = "R"; return; }
   if (b.id === "rp") { newRep = newRep === "" ? "階" : newRep === "階" ? "回" : ""; b.textContent = REP_LABEL[newRep]; return b.setAttribute("aria-pressed", !!newRep); }
-  if (b.id === "urg") { newUrgent = !newUrgent; b.textContent = newUrgent ? "☑ 急ぎ" : "☐ 急ぎ"; return b.setAttribute("aria-pressed", newUrgent); }
+  if (b.id === "urg") {
+    newPri = !v2() ? (newPri ? "" : "優先") : newPri === "" ? "優先" : newPri === "優先" ? "最優先" : "";
+    b.textContent = priBtn(); b.classList.toggle("p2", newPri === "優先"); return b.setAttribute("aria-pressed", !!newPri);
+  }
   if (b.id === "sortBtn") {
     if (sorting) { const ids = [...$("openList").children].map(x => x.dataset.id); sorting = false; return act({ a: "order", site: st.site, ids }); }
     sorting = true; openId = ""; return render();
@@ -709,6 +823,7 @@ document.addEventListener("click", async e => {
     if (ds.st2) { openId = ""; return act({ a: "state", id: t.id, state: ds.st2 }); }
     if (ds.fin !== undefined && t.rep === "階" && t.floor >= ROOF) { openId = ""; act({ a: "state", id: t.id, state: "消" }); return toast(`${t.text}はRFまで終わり。リストから外しました`); }
     if (ds.fin !== undefined) { openId = ""; act({ a: "state", id: t.id, state: "済" }); return toast(t.rep === "階" ? `済。次は${fl(t.floor)}` : t.rep ? "済。回数を1つ増やしました" : "済にしました"); }
+    if (ds.pri !== undefined) { if (priOf(t) !== ds.pri) setPri(t, ds.pri); openId = ""; return render(); }
     if (ds.urg !== undefined) { openId = ""; return act({ a: "urgent", id: t.id, urgent: !t.urgent }); }
     if (ds.del !== undefined) { openId = ""; return act({ a: "state", id: t.id, state: "消" }); }
     if (ds.floor !== undefined) {
@@ -760,8 +875,8 @@ document.addEventListener("submit", async e => {
     if (f === null) return;
     floor = parseFloor(f);
   }
-  const urgent = newUrgent; newUrgent = false; newRep = "";
-  act({ a: "add", id: uid(), site: st.site, text: v, urgent, order: nextOrder(), ...(rep ? { rep, floor } : {}) });
+  const pri = newPri; newPri = ""; newRep = "";
+  act({ a: "add", id: uid(), site: st.site, text: v, order: nextOrder(), ...(v2() ? { pri } : { urgent: !!pri }), ...(rep ? { rep, floor } : {}) });
   setTimeout(() => $("newTodo") && $("newTodo").focus(), 0);
 });
 document.addEventListener("input", e => {
