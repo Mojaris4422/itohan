@@ -18,6 +18,7 @@
 //  ・やること・現場・メモに「その他」欄（JSON）がある。画面が新しい項目を持ちたくなったら、ここに入れればいい
 //  ・やることを直すのは「set」1本（文字・優先度・くり返し・階・並び・その他）
 //  ・現場メモ（現場ごとのまとまったメモ）。編集は「みんな」か「職長」を選べる。消すのは職長だけ
+//  ・「履歴」シート：足す・状態を変える・済・消す・優先度などのたびに1行ずつ足す（くり返し作業の階ごとの済もここに残る）
 //  ・返すデータに v:2 を付ける。画面は v を見て新しい機能をオンにする（古い Code.gs のままでも画面は今までどおり動く）
 
 const SS_ID = ""; // ← 伊藤班ツールデータベースのID
@@ -28,6 +29,7 @@ const SH = {
   site: { name: "現場リスト", head: ["現場", "使う（×で非表示）", "足した人", "足した日時", "その他"] },
   todo: { name: "やることリスト", head: ["ID", "現場", "内容", "優先度", "状態", "並び", "くり返し", "階", "回数", "前回",
     "足した人", "足した日時", "状態を変えた人", "状態を変えた日時", "その他"] },
+  log:  { name: "履歴", head: ["日時", "人", "現場", "内容", "したこと", "前", "後", "ID"] },
   memo: { name: "現場メモ", head: ["ID", "現場", "題", "本文", "編集", "並び", "状態", "足した人", "足した日時", "直した人", "直した日時", "その他"] },
   rep:  { name: "上がり報告", head: ["送った日時", "日付", "名前", "現場", "上がり時刻", "状況", "終わったこと", "途中のこと",
     "ほかにやったこと", "足りないもの", "あれば何ができる", "残材", "ひとこと", "ID", "残材（展開）"] },
@@ -132,6 +134,14 @@ function findTodo_(sh, id) {
   return 0;
 }
 
+// 履歴に1行足す。r はやることリストの行（変える前）
+function log_(name, r, what, from, to) {
+  try {
+    sheet_("log").appendRow([new Date(), name, String(r[C.site - 1]), String(r[C.text - 1]), what, String(from == null ? "" : from), String(to == null ? "" : to), String(r[C.id - 1])]);
+  } catch (e) {}
+}
+const fl_ = f => (Number(f) >= 100 ? "R" : String(Number(f) || 1)) + "F";
+
 function findMemo_(sh, id) {
   const n = sh.getLastRow();
   if (n < 2 || !id) return 0;
@@ -149,6 +159,9 @@ function setState_(id, state, name, level) {
   if (state !== "済" && state !== "消" && STATES.indexOf(state) < 0) return;
   const r = sh.getRange(row, 1, 1, SH.todo.head.length).getValues()[0];
   if (r[C.state - 1] === "済" && level < 2) return; // 済を戻すのも職長だけ
+  const before = String(r[C.state - 1] || "未");
+  if (state === "済" && r[C.rep - 1]) log_(name, r, "済（くり返し）", r[C.rep - 1] === "階" ? fl_(r[C.floor - 1]) : `${(Number(r[C.count - 1]) || 0) + 1}回目`, r[C.rep - 1] === "階" ? `次は${fl_((Number(r[C.floor - 1]) || 1) + 1)}` : "");
+  else if (before !== state) log_(name, r, state === "消" ? "消す" : state === "済" ? "済" : "状態", before, state);
   if (state === "済" && r[C.rep - 1]) {
     r[C.count - 1] = (Number(r[C.count - 1]) || 0) + 1;
     r[C.last - 1] = new Date();
@@ -212,21 +225,24 @@ function apply_(op, level) {
       row[C.floor - 1] = rep === "階" ? (Number(op.floor) || 1) : ""; row[C.count - 1] = rep ? 0 : ""; row[C.last - 1] = "";
       row[C.by - 1] = name; row[C.at - 1] = new Date(); row[C.sBy - 1] = ""; row[C.sAt - 1] = ""; row[C.x - 1] = mergeX_("", op.x);
       sh.appendRow(row);
+      log_(name, row, "足す", "", [row[C.urgent - 1], rep && (rep === "階" ? `くり返し ${fl_(row[C.floor - 1])}から` : "くり返し")].filter(Boolean).join("・"));
       return;
     }
     case "edit": {
       const sh = sheet_("todo");
       const row = findTodo_(sh, s_(op.id, 40));
       const text = s_(op.text, 120);
-      if (row && text) sh.getRange(row, C.text).setValue(text);
-      if (row && op.floor && level === 2) sh.getRange(row, C.floor).setValue(Number(op.floor) || 1);
+      if (!row) return;
+      const was = sh.getRange(row, 1, 1, SH.todo.head.length).getValues()[0];
+      if (text && text !== String(was[C.text - 1])) { sh.getRange(row, C.text).setValue(text); log_(name, was, "直す", was[C.text - 1], text); }
+      if (op.floor && level === 2) { sh.getRange(row, C.floor).setValue(Number(op.floor) || 1); log_(name, was, "階を直す", fl_(was[C.floor - 1]), fl_(op.floor)); }
       return;
     }
     case "state": return setState_(s_(op.id, 40), s_(op.state, 10), name, level);
     case "urgent": {
       const sh = sheet_("todo");
       const row = findTodo_(sh, s_(op.id, 40));
-      if (row) sh.getRange(row, C.urgent).setValue(op.urgent ? "優先" : "");
+      if (row) { const was = sh.getRange(row, 1, 1, SH.todo.head.length).getValues()[0]; sh.getRange(row, C.urgent).setValue(op.urgent ? "優先" : ""); log_(name, was, "優先度", pri_(was[C.urgent - 1]) || "なし", op.urgent ? "優先" : "なし"); }
       return;
     }
     case "set": { // やることを直す（v2）。文字・優先度・その他はみんな、くり返し・階は職長だけ。並びは職長か、優先度を変えるとき
@@ -234,8 +250,11 @@ function apply_(op, level) {
       const row = findTodo_(sh, s_(op.id, 40));
       if (!row) return;
       const r = sh.getRange(row, 1, 1, SH.todo.head.length).getValues()[0];
+      const was = r.slice();
       if (op.text !== undefined && s_(op.text, 120)) r[C.text - 1] = s_(op.text, 120);
       if (op.pri !== undefined) r[C.urgent - 1] = pri_(op.pri);
+      if (String(was[C.text - 1]) !== String(r[C.text - 1])) log_(name, was, "直す", was[C.text - 1], r[C.text - 1]);
+      if (pri_(was[C.urgent - 1]) !== pri_(r[C.urgent - 1])) log_(name, was, "優先度", pri_(was[C.urgent - 1]) || "なし", pri_(r[C.urgent - 1]) || "なし");
       if (op.order !== undefined && (level === 2 || op.pri !== undefined)) r[C.order - 1] = Number(op.order) || 0;
       if (level === 2 && op.rep !== undefined) {
         const rep = op.rep === "階" || op.rep === "回" ? op.rep : "";
@@ -244,6 +263,8 @@ function apply_(op, level) {
         if (rep !== "階") r[C.floor - 1] = "";
       }
       if (level === 2 && op.floor !== undefined && r[C.rep - 1] === "階") r[C.floor - 1] = Number(op.floor) || 1;
+      if (String(was[C.rep - 1]) !== String(r[C.rep - 1]) || String(was[C.floor - 1]) !== String(r[C.floor - 1]))
+        log_(name, was, "くり返し", (was[C.rep - 1] || "なし") + (was[C.rep - 1] === "階" ? " " + fl_(was[C.floor - 1]) : ""), (r[C.rep - 1] || "なし") + (r[C.rep - 1] === "階" ? " " + fl_(r[C.floor - 1]) : ""));
       if (op.x !== undefined) r[C.x - 1] = mergeX_(r[C.x - 1], op.x);
       sh.getRange(row, 1, 1, r.length).setValues([r]);
       return;
