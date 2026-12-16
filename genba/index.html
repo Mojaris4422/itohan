@@ -171,6 +171,26 @@ dialog .chk input{width:22px;height:22px}
 dialog .fl{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:var(--sub)}
 dialog .fl input{width:90px!important;text-align:center}
 #memoB{display:block;width:100%;margin-top:8px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:42vh;font:inherit;font-size:15px;line-height:1.5;resize:vertical;color:var(--ink)}
+.zanbox>summary{list-style:none;cursor:pointer}
+.zanbox>summary::-webkit-details-marker{display:none}
+.zanbox>summary h2{margin:0}
+.zanbox>summary h2::after{content:"▼";color:var(--sub);font-size:11px;margin-left:auto}
+.zanbox[open]>summary h2::after{content:"▲"}
+.zanbox[open]>summary{margin-bottom:8px}
+.zans{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.zans li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:3px 0}
+.zans li.zero .zn,.zans li.zero .zq{opacity:.45}
+.zans .zn{flex:1;min-width:0;text-align:left;border:0;background:none;padding:6px 2px;min-height:44px;font-weight:700;font-size:15px;color:var(--ink);word-break:break-word}
+.zans .zn .raw{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:var(--warn);background:var(--warn2);border-radius:5px;padding:0 5px}
+.zans .zc{display:flex;align-items:center;gap:4px;flex:none}
+.zans .zc button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-width:44px;min-height:44px;font-size:20px;font-weight:900;color:var(--ink)}
+.zans .zc button:disabled{opacity:.35}
+.zans .zc .zq{min-width:74px;font-size:17px;background:var(--card)}
+.zans .zc .zq i{font-style:normal;font-size:12px;color:var(--warn);margin-right:1px}
+.zans .zc .zq small{font-size:12px;color:var(--sub);margin-left:1px;font-weight:700}
+.zfoot{display:flex;gap:8px;margin-top:10px}
+.zfoot button{border:1px solid var(--line);background:var(--bg);border-radius:999px;min-height:40px;padding:0 14px;font-weight:700}
+.qbtn{float:right;border:1px solid var(--line);background:var(--bg);border-radius:999px;font-size:12px;font-weight:700;padding:3px 10px;color:var(--ink)}
 .memos{display:grid;gap:4px}
 .memo{border:1px solid var(--line);border-radius:9px}
 .memo .mh{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;padding:6px 10px;min-height:44px;text-align:left;color:var(--ink)}
@@ -192,6 +212,7 @@ dialog .fl input{width:90px!important;text-align:center}
 #tmplList .rbtn{min-width:40px;min-height:42px;font-size:15px}
 #tmplList .ev{font-size:12px;color:var(--sub)}
 dialog .btns{display:flex;gap:8px;margin-top:14px}
+dialog .btns .del{color:var(--ng)}
 dialog .btns button{flex:1;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:700}
 dialog .btns .ok{background:var(--g);color:#fff;border-color:var(--g)}
 footer{text-align:center;font-size:11.5px;color:var(--sub);padding:12px 16px calc(30px + env(safe-area-inset-bottom))}
@@ -253,6 +274,19 @@ footer button{border:0;background:none;color:var(--sub);text-decoration:underlin
   <div class="btns"><button value="cancel" type="submit">やめる</button><button class="ok" value="ok" type="submit">保存</button></div>
 </form></dialog>
 
+<dialog id="zanDlg"><form method="dialog">
+  <h3 id="zanH">残材の品目を足す</h3>
+  <input id="zanI" autocomplete="off" maxlength="60" placeholder="品名（例：CD22、VVF1.6-2C、Fコロ22）" aria-label="品名">
+  <div class="dlgrow" style="margin-top:8px">
+    <input id="zanQ" type="number" inputmode="numeric" min="0" placeholder="数" aria-label="数" style="flex:1">
+    <input id="zanU" autocomplete="off" maxlength="10" placeholder="単位" aria-label="単位" list="zanUnits" style="width:90px">
+  </div>
+  <datalist id="zanUnits"><option value="巻"><option value="個"><option value="本"><option value="箱"><option value="枚"><option value="m"></datalist>
+  <label class="chk"><input type="checkbox" id="zanA"> 約（だいたいの数）</label>
+  <p style="margin-top:8px">数はマモノで。ハンパはマモノに換算して入れてください</p>
+  <div class="btns"><button value="cancel" type="submit">やめる</button><button class="del" value="del" type="submit" id="zanDel">消す</button><button class="ok" value="ok" type="submit">保存</button></div>
+</form></dialog>
+
 <dialog id="tmplDlg"><form method="dialog">
   <h3>くり返し作業</h3>
   <p>入れるものにチェック。階の作業は、今やる階を入れてください（済にすると次の階へ）</p>
@@ -296,7 +330,7 @@ const TMPL = [
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const blank = () => ({ name: "", site: "", data: { sites: [], todos: [], reports: [], memos: [], siteX: {}, v: 0 }, leader: false, outbox: [], drafts: {}, sync: { at: 0, err: "" } });
+const blank = () => ({ name: "", site: "", data: { sites: [], todos: [], reports: [], memos: [], zans: [], siteX: {}, v: 0 }, leader: false, outbox: [], drafts: {}, sync: { at: 0, err: "" } });
 let st = blank();
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) st = Object.assign(st, s); } catch (e) {}
 let pass = { p: "", lp: "" };
@@ -313,8 +347,9 @@ const longD = s => /GMT[+-]\d{4}/.test(String(s || ""));
 const shortDate = s => { if (!longD(s)) return s; const m = String(s).match(/^\w{3} (\w{3}) (\d{1,2}) \d{4}/); return m ? `${MON[m[1]]}/${Number(m[2])}` : s; };
 const shortTime = s => { if (!longD(s)) return s; const m = String(s).match(/ (\d{1,2}):(\d{2}):\d{2} GMT/); return m ? `${Number(m[1])}:${m[2]}` : s; };
 const fixRep = r => Object.assign({}, r, { date: shortDate(r.date), up: shortTime(r.up) });
-const fromServer = o => ({ sites: o.sites || [], todos: o.todos || [], reports: (o.reports || []).map(fixRep), memos: o.memos || [], siteX: o.siteX || {}, v: o.v || 1 });
+const fromServer = o => ({ sites: o.sites || [], todos: o.todos || [], reports: (o.reports || []).map(fixRep), memos: o.memos || [], zans: o.zans || [], zanOK: Array.isArray(o.zans), siteX: o.siteX || {}, v: o.v || 1 });
 if (!st.data.memos) st.data.memos = [];
+if (!st.data.zans) st.data.zans = [];
 st.data.reports = (st.data.reports || []).map(fixRep);
 // 今日やることのピックアップ。職長が選んで、ボードの一番上に「今日やること」として出す（LINEは告知用）
 // v2 の送り先があれば現場リストの「その他」（today: {d: 日付, ids}）に置いて班のみんなに出す。ないときは職長のスマホの中だけ
@@ -369,6 +404,7 @@ function applyLocal(op) {
     d.todos.forEach(t => { if (t.site === op.site) t.site = op.to; });
     d.reports.forEach(r => { if (r.site === op.site) r.site = op.to; });
     d.memos.forEach(m => { if (m.site === op.site) m.site = op.to; });
+    d.zans.forEach(z => { if (z.site === op.site) z.site = op.to; });
   }
   if (op.a === "add") d.todos.push({ id: op.id, site: op.site, text: op.text, pri: op.pri !== undefined ? op.pri : (op.urgent ? "優先" : ""), urgent: !!(op.pri || op.urgent), state: "未", order: op.order,
     rep: op.rep || "", floor: op.rep === "階" ? (op.floor || 1) : 0, count: 0, last: 0, by: op.name, at: now });
@@ -387,6 +423,9 @@ function applyLocal(op) {
   if (op.a === "memoAdd") d.memos.push({ id: op.id, site: op.site, title: op.title, body: op.body || "", who: op.who === "職長" ? "職長" : "みんな", order: op.order, by: op.name, at: now, eBy: "", eAt: 0 });
   if (op.a === "memoSet") { const m = d.memos.find(x => x.id === op.id); if (m) { if (op.title) m.title = op.title; if (op.body !== undefined) m.body = op.body; if (op.who) m.who = op.who; m.eBy = op.name; m.eAt = now; } }
   if (op.a === "memoDel") d.memos = d.memos.filter(x => x.id !== op.id);
+  if (op.a === "zanAdd") d.zans.push({ id: op.id, site: op.site, item: op.item, qty: op.qty || 0, approx: !!op.approx, unit: op.unit || "", raw: true, order: op.order, by: op.name, at: now });
+  if (op.a === "zanSet") { const z = d.zans.find(x => x.id === op.id); if (z) { ["qty", "approx", "unit", "item"].forEach(k => { if (op[k] !== undefined) z[k] = op[k]; }); z.by = op.name; z.at = now; } }
+  if (op.a === "zanDel") d.zans = d.zans.filter(x => x.id !== op.id);
   if (op.a === "order") op.ids.forEach((id, i) => { const t = find(id); if (t) t.order = i + 1; });
   if (op.a === "report") {
     (op.doneIds || []).forEach(id => setState(find(id), "確認待ち"));
@@ -679,6 +718,52 @@ function todoLi(t) {
 
 // ===== 現場メモ（現場ごとのまとまったメモ。あとで見返す用）=====
 const memoCan = m => m.who !== "職長" || isLeader();
+// ===== 残材 =====
+// 現場ごとの残材リスト。数はマモノ（ハンパはマモノに換算して入れる）。細かいものは「約」で入れてよい
+// ＋−は、ふつうは1ずつ、「約」の品目は5ずつ（30以上は10ずつ）。数字をタップすると直接入れられる
+// 残材は Code.gs が残材に対応してから出す（古い Code.gs だと足しても消えてしまうので）
+const zanOn = () => !API_URL || !!st.data.zanOK;
+const siteZans = () => (st.data.zans || []).filter(z => z.site === st.site).sort((a, b) => ((a.order || 0) - (b.order || 0)) || (a.at - b.at));
+const zq = z => `${z.approx ? "約" : ""}${z.qty}${z.unit || ""}`;
+const zStep = z => z.approx ? (z.qty >= 30 ? 10 : 5) : 1;
+const zanText = () => siteZans().filter(z => z.qty > 0).map(z => `${z.item} ${zq(z)}`).join("\n");
+function zanCard() {
+  const zs = siteZans(), last = zs.reduce((a, z) => z.at > a.at ? z : a, { at: 0 });
+  const nRaw = zs.filter(z => z.raw).length;
+  return `<section class="card">
+    <details class="zanbox"${st.zanOpen ? " open" : ""}>
+      <summary><h2>📦 残材 <small>${zs.length ? `${zs.length}品目${last.at ? `・${md(last.at)} ${esc(last.by)}` : ""}` : ""}</small></h2></summary>
+      ${zs.length ? `<ul class="zans">${zs.map(z => `<li class="${z.qty ? "" : "zero"}">
+        <button type="button" class="zn" data-zedit="${esc(z.id)}">${esc(z.item)}${z.raw ? `<small class="raw">未整理</small>` : ""}</button>
+        <span class="zc">
+          <button type="button" data-zminus="${esc(z.id)}" aria-label="${esc(z.item)}を減らす"${z.qty ? "" : " disabled"}>−</button>
+          <button type="button" class="zq" data-zqty="${esc(z.id)}">${z.approx ? "<i>約</i>" : ""}${z.qty}<small>${esc(z.unit)}</small></button>
+          <button type="button" data-zplus="${esc(z.id)}" aria-label="${esc(z.item)}を増やす">＋</button>
+        </span></li>`).join("")}</ul>` : `<div class="empty">まだ残材がありません。「＋ 品目」で足してください</div>`}
+      <div class="zfoot"><button type="button" id="zanAdd">＋ 品目</button>${zs.length ? `<button type="button" id="zanCopy">コピー</button>` : ""}</div>
+      <div class="hint">数はマモノで。ハンパはマモノに換算して入れてください。細かいものは「約」でOK${nRaw ? `<br>「未整理」は、あとでくろたんが品名をそろえます` : ""}</div>
+    </details>
+  </section>`;
+}
+function zanDlg(z, focusQty) {
+  const d = $("zanDlg");
+  $("zanH").textContent = z ? "残材を直す" : "残材の品目を足す";
+  $("zanI").value = z ? z.item : ""; $("zanQ").value = z ? z.qty : ""; $("zanU").value = z ? z.unit : "";
+  $("zanA").checked = !!z && z.approx; $("zanDel").hidden = !z;
+  d.onclose = () => {
+    const v = d.returnValue;
+    if (v !== "ok" && v !== "del") return;
+    if (!st.name) return askName();
+    if (v === "del") { if (z && confirm(`残材「${z.item}」を消しますか？`)) act({ a: "zanDel", id: z.id }); return; }
+    const item = $("zanI").value.trim().slice(0, 60), unit = $("zanU").value.trim().slice(0, 10), approx = $("zanA").checked;
+    const qty = Math.max(0, Math.round(Number(String($("zanQ").value).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))) || 0));
+    if (!item) return toast("品名を入れてください");
+    if (z) act({ a: "zanSet", id: z.id, item, qty, unit, approx });
+    else act({ a: "zanAdd", id: uid(), site: st.site, item, qty, unit, approx, order: Date.now() });
+  };
+  d.returnValue = ""; d.showModal();
+  setTimeout(() => { const el = z && focusQty ? $("zanQ") : $("zanI"); el.focus(); if (el.select) el.select(); }, 50);
+}
 function memoCard() {
   const ms = (st.data.memos || []).filter(m => m.site === st.site).sort((a, b) => ((a.order || 0) - (b.order || 0)) || (a.at - b.at));
   return `<section class="card">
@@ -784,6 +869,8 @@ function render() {
     ${sorting || picking ? "" : `<div class="hint">いつでも更新OK。項目をタップで状態を変える・直す${boss ? "・済にする・消す" : ""}</div>`}
   </section>
 
+  ${zanOn() && !sorting && !picking ? zanCard() : ""}
+
   ${v2() && !sorting && !picking ? memoCard() : ""}
 
   <section class="card">
@@ -808,7 +895,7 @@ function render() {
       <label for="f-can">あれば</label><input id="f-can" data-f="can" value="${esc(d.can)}" maxlength="300" placeholder="例：4Fの配線ができる">
     </div>
 
-    <div class="q">残材（現場に残っている材料）</div>
+    <div class="q">残材（現場に残っている材料）${zanOn() && siteZans().length ? `<button type="button" class="qbtn" id="zanFill">📦 残材リストから入れる</button>` : ""}</div>
     <div class="field"><textarea data-f="zan" maxlength="1000" placeholder="例：CD4-2-3、PF1-0-0、VVF3-3-2、ボックス20個">${esc(d.zan)}</textarea></div>
     <div class="hint" id="zanX">${zanHint(d.zan)}</div>
 
@@ -872,6 +959,16 @@ document.addEventListener("click", async e => {
   if (b.id === "cfgSite") return siteCfg();
   if (b.id === "bossBtn") return bossMode();
   if (ds.site !== undefined) { st.site = ds.site; openId = ""; openMemo = ""; sorting = false; picking = false; save(); return render(); }
+  if (b.id === "zanAdd") return zanDlg(null);
+  if (b.id === "zanCopy") return toast(await copy(`【残材】${st.site}\n${zanText()}`) ? "コピーしました" : "コピーできませんでした");
+  const zz = (ds.zedit || ds.zqty || ds.zminus || ds.zplus) && st.data.zans.find(x => x.id === (ds.zedit || ds.zqty || ds.zminus || ds.zplus));
+  if (zz && (ds.zedit || ds.zqty)) return zanDlg(zz, !!ds.zqty);
+  if (zz && (ds.zminus || ds.zplus)) {
+    if (!st.name) return askName();
+    const step = zStep(zz), q = ds.zplus ? Math.floor(zz.qty / step) * step + step : Math.ceil(zz.qty / step) * step - step;
+    return act({ a: "zanSet", id: zz.id, qty: Math.max(0, q) });
+  }
+  if (b.id === "zanFill") { const t = zanText(); if (!t) return toast("残材リストが空です"); draft().zan = t; save(); return render(); }
   if (b.id === "memoAdd") return memoDlg(null);
   if (ds.memo !== undefined) { openMemo = openMemo === ds.memo ? "" : ds.memo; return render(); }
   const mm = (ds.mcopy || ds.medit || ds.mdel) && st.data.memos.find(x => x.id === (ds.mcopy || ds.medit || ds.mdel));
@@ -949,6 +1046,8 @@ document.addEventListener("click", async e => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 });
+// 残材の開け閉めはスマホに覚えておく
+document.addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("zanbox")) { st.zanOpen = e.target.open; save(); } }, true);
 document.addEventListener("keydown", e => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open],[data-pick]")) { e.preventDefault(); e.target.click(); }
 });

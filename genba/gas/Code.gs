@@ -19,6 +19,8 @@
 //  ・やることを直すのは「set」1本（文字・優先度・くり返し・階・並び・その他）
 //  ・現場メモ（現場ごとのまとまったメモ）。編集は「みんな」か「職長」を選べる。消すのは職長だけ
 //  ・「履歴」シート：足す・状態を変える・済・消す・優先度などのたびに1行ずつ足す（くり返し作業の階ごとの済もここに残る）
+//  ・残材（2026-12-16）：「残材」シートに現場ごと・1品目1行。数はマモノ（ハンパはマモノに換算）、細かいものは「約」。班のみんなが足す・直す・消すができ、履歴に残る。
+//    品名の整理はくろたん（Claude）がシートを直接直す（班が足した品目は「未整理」で入る）
 //  ・返すデータに v:2 を付ける。画面は v を見て新しい機能をオンにする（古い Code.gs のままでも画面は今までどおり動く）
 
 const SS_ID = "1D_pVLmi2_iCKIrYk2tyeXGV1O_XhsY8zanm6Usq3JTo"; // 伊藤班ツールデータベースのID（シートは非公開なので、IDだけでは中は見られない）
@@ -31,6 +33,7 @@ const SH = {
     "足した人", "足した日時", "状態を変えた人", "状態を変えた日時", "その他"] },
   log:  { name: "履歴", head: ["日時", "人", "現場", "内容", "したこと", "前", "後", "ID"] },
   memo: { name: "現場メモ", head: ["ID", "現場", "題", "本文", "編集", "並び", "状態", "足した人", "足した日時", "直した人", "直した日時", "その他"] },
+  zan:  { name: "残材", head: ["ID", "現場", "品名", "数", "約", "単位", "状態", "並び", "直した人", "直した日時", "その他"] },
   rep:  { name: "上がり報告", head: ["送った日時", "日付", "名前", "現場", "上がり時刻", "状況", "終わったこと", "途中のこと",
     "ほかにやったこと", "足りないもの", "あれば何ができる", "残材", "ひとこと", "ID", "残材（展開）"] },
 };
@@ -38,6 +41,8 @@ const SH = {
 const C = { id: 1, site: 2, text: 3, urgent: 4, state: 5, order: 6, rep: 7, floor: 8, count: 9, last: 10, by: 11, at: 12, sBy: 13, sAt: 14, x: 15 };
 // 現場メモの列（1から数える）
 const M = { id: 1, site: 2, title: 3, body: 4, who: 5, order: 6, state: 7, by: 8, at: 9, eBy: 10, eAt: 11, x: 12 };
+// 残材の列（1から数える）。数はマモノの数（ハンパはマモノに換算して入れる）。約は「約」か空。状態は「未整理」（班が足したまま）・空（整理済み）・「消」
+const Z = { id: 1, site: 2, item: 3, qty: 4, approx: 5, unit: 6, state: 7, order: 8, by: 9, at: 10, x: 11 };
 const STATES = ["未", "やりかけ", "材料待ち", "段取り待ち", "確認待ち"]; // みんなが付けられる状態（済・消は職長だけ）
 const KEEP_DONE_DAYS = 3;  // 済になってから何日まで画面に出すか
 const REPORT_DAYS = 3;     // 何日前までの報告を画面に出すか
@@ -123,7 +128,34 @@ function data_(level) {
     .map(r => ({ id: String(r[M.id - 1]), site: String(r[M.site - 1]), title: String(r[M.title - 1]), body: String(r[M.body - 1]),
       who: String(r[M.who - 1] || "みんな"), order: Number(r[M.order - 1]) || 0, by: String(r[M.by - 1]), at: t_(r[M.at - 1]),
       eBy: String(r[M.eBy - 1]), eAt: t_(r[M.eAt - 1]), x: x_(r[M.x - 1]) }));
-  return { ok: true, v: VERSION, leader: level === 2, sites, siteX, todos, reports, memos };
+  const zans = rows_(sheet_("zan"))
+    .filter(r => r[0] && r[Z.state - 1] !== "消" && sites.indexOf(String(r[Z.site - 1])) >= 0)
+    .map(r => ({ id: String(r[Z.id - 1]), site: String(r[Z.site - 1]), item: String(r[Z.item - 1]), qty: Number(r[Z.qty - 1]) || 0,
+      approx: String(r[Z.approx - 1]) === "約", unit: String(r[Z.unit - 1] || ""), raw: String(r[Z.state - 1]) === "未整理",
+      order: Number(r[Z.order - 1]) || 0, by: String(r[Z.by - 1]), at: t_(r[Z.at - 1]) }));
+  return { ok: true, v: VERSION, leader: level === 2, sites, siteX, todos, reports, memos, zans };
+}
+
+// 1列目のIDで行を探す（残材など）
+function findRow_(sh, id) {
+  const n = sh.getLastRow();
+  if (n < 2 || !id) return 0;
+  const ids = sh.getRange(2, 1, n - 1, 1).getValues();
+  for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === id) return i + 2;
+  return 0;
+}
+const zq_ = r => `${r[Z.approx - 1] === "約" ? "約" : ""}${Number(r[Z.qty - 1]) || 0}${r[Z.unit - 1] || ""}`;
+function zlog_(name, site, item, what, from, to, id) {
+  const sh = sheet_("log"), last = sh.getLastRow();
+  // ＋−を続けて押したときは1行にまとめる（同じ人・同じ品目の「残材の数」が5分以内なら、その行の「後」と日時を直す）
+  if (what === "残材の数" && last >= 2) {
+    const r = sh.getRange(last, 1, 1, 8).getValues()[0];
+    if (r[4] === what && String(r[7]) === String(id) && String(r[1]) === name && Date.now() - t_(r[0]) < 5 * 60e3) {
+      sh.getRange(last, 1, 1, 8).setValues([[new Date(), r[1], r[2], r[3], r[4], r[5], String(to), r[7]]]);
+      return;
+    }
+  }
+  sh.appendRow([new Date(), name, String(site), String(item), what, String(from), String(to), String(id)]);
 }
 
 function findTodo_(sh, id) {
@@ -309,6 +341,48 @@ function apply_(op, level) {
       const sh = sheet_("memo");
       const row = findMemo_(sh, s_(op.id, 40));
       if (row) sh.getRange(row, M.state, 1, 1).setValue("消");
+      return;
+    }
+    case "zanAdd": { // 残材の品目を足す（みんな）。整理はくろたんがシートで直す（状態「未整理」→空）
+      const id = s_(op.id, 40), site = s_(op.site, 40), item = s_(op.item, 60);
+      if (!id || !site || !item) return;
+      const sh = sheet_("zan");
+      if (findRow_(sh, id)) return;
+      const row = [];
+      row[Z.id - 1] = id; row[Z.site - 1] = site; row[Z.item - 1] = item; row[Z.qty - 1] = Math.max(0, Number(op.qty) || 0);
+      row[Z.approx - 1] = op.approx ? "約" : ""; row[Z.unit - 1] = s_(op.unit, 10); row[Z.state - 1] = "未整理";
+      row[Z.order - 1] = Number(op.order) || Date.now(); row[Z.by - 1] = name; row[Z.at - 1] = new Date(); row[Z.x - 1] = mergeX_("", op.x);
+      sh.appendRow(row);
+      zlog_(name, site, item, "残材を足す", "", zq_(row), id);
+      return;
+    }
+    case "zanSet": { // 残材の数・約・品名・単位を直す（みんな）。数は直したあとの値で送る（2回届いても同じになる）
+      const sh = sheet_("zan");
+      const row = findRow_(sh, s_(op.id, 40));
+      if (!row) return;
+      const r = sh.getRange(row, 1, 1, SH.zan.head.length).getValues()[0];
+      if (r[Z.state - 1] === "消") return;
+      const before = zq_(r), beforeItem = String(r[Z.item - 1]);
+      if (op.qty !== undefined) r[Z.qty - 1] = Math.max(0, Number(op.qty) || 0);
+      if (op.approx !== undefined) r[Z.approx - 1] = op.approx ? "約" : "";
+      if (op.unit !== undefined) r[Z.unit - 1] = s_(op.unit, 10);
+      if (op.item !== undefined && s_(op.item, 60)) r[Z.item - 1] = s_(op.item, 60);
+      if (op.x !== undefined) r[Z.x - 1] = mergeX_(r[Z.x - 1], op.x);
+      r[Z.by - 1] = name; r[Z.at - 1] = new Date();
+      sh.getRange(row, 1, 1, r.length).setValues([r]);
+      if (beforeItem !== String(r[Z.item - 1])) zlog_(name, r[Z.site - 1], r[Z.item - 1], "残材の品名", beforeItem, r[Z.item - 1], r[Z.id - 1]);
+      if (before !== zq_(r)) zlog_(name, r[Z.site - 1], r[Z.item - 1], "残材の数", before, zq_(r), r[Z.id - 1]);
+      return;
+    }
+    case "zanDel": { // 残材の品目を消す（みんな）。シートには「消」で残る
+      const sh = sheet_("zan");
+      const row = findRow_(sh, s_(op.id, 40));
+      if (!row) return;
+      const r = sh.getRange(row, 1, 1, SH.zan.head.length).getValues()[0];
+      if (r[Z.state - 1] === "消") return;
+      sh.getRange(row, Z.state).setValue("消");
+      sh.getRange(row, Z.by, 1, 2).setValues([[name, new Date()]]);
+      zlog_(name, r[Z.site - 1], r[Z.item - 1], "残材を消す", zq_(r), "", r[Z.id - 1]);
       return;
     }
     case "order": { // 並べ替え（職長だけ）。ids の順に 並び を振り直す
