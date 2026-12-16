@@ -339,25 +339,15 @@ try { pass = Object.assign(pass, JSON.parse(localStorage.getItem(PASS_KEY) || "n
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const savePass = () => { try { localStorage.setItem(PASS_KEY, JSON.stringify(pass)); } catch (e) {} };
 const isLeader = () => !API_URL || st.leader;
-// 送り先の Code.gs が v2 以上なら、優先度の二段階・現場メモなどの新しい機能を使う（送り先なしのときも使う）
-const v2 = () => !API_URL || (st.data.v || 0) >= 2;
-// スプレッドシートが「12/16」「16:51」を日付・時刻に変えてしまうと、Code.gs から
-// 「Wed Dec 16 2026 00:00:00 GMT+0900 (日本標準時)」のような長い文字で届く。画面側で「12/16」「16:51」に戻す（Code.gs は直さない）
-const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
-const longD = s => /GMT[+-]\d{4}/.test(String(s || ""));
-const shortDate = s => { if (!longD(s)) return s; const m = String(s).match(/^\w{3} (\w{3}) (\d{1,2}) \d{4}/); return m ? `${MON[m[1]]}/${Number(m[2])}` : s; };
-const shortTime = s => { if (!longD(s)) return s; const m = String(s).match(/ (\d{1,2}):(\d{2}):\d{2} GMT/); return m ? `${Number(m[1])}:${m[2]}` : s; };
-const fixRep = r => Object.assign({}, r, { date: shortDate(r.date), up: shortTime(r.up) });
-const fromServer = o => ({ sites: o.sites || [], todos: o.todos || [], reports: (o.reports || []).map(fixRep), memos: o.memos || [], zans: o.zans || [], zanOK: Array.isArray(o.zans), siteX: o.siteX || {}, v: o.v || 1 });
+const fromServer = o => ({ sites: o.sites || [], todos: o.todos || [], reports: o.reports || [], memos: o.memos || [], zans: o.zans || [], siteX: o.siteX || {}, v: o.v || 1 });
 if (!st.data.memos) st.data.memos = [];
 if (!st.data.zans) st.data.zans = [];
-st.data.reports = (st.data.reports || []).map(fixRep);
 // 今日やることのピックアップ。職長が選んで、ボードの一番上に「今日やること」として出す（LINEは告知用）
-// v2 の送り先があれば現場リストの「その他」（today: {d: 日付, ids}）に置いて班のみんなに出す。ないときは職長のスマホの中だけ
+// 送り先があれば現場リストの「その他」（today: {d: 日付, ids}）に置いて班のみんなに出す。ないときは職長のスマホの中だけ
 if (!st.picks) st.picks = {};
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const dayAfter = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
-const sharedPick = () => !!API_URL && v2();
+const sharedPick = () => !!API_URL;
 function pickGet() {
   const x = sharedPick() ? ((st.data.siteX || {})[st.site] || {}).today : st.picks[st.site];
   return x && Array.isArray(x.ids) && x.d ? x : { ids: [], d: new Date().getHours() >= 15 ? dayAfter(1) : dayAfter(0) };
@@ -409,9 +399,7 @@ function applyLocal(op) {
   }
   if (op.a === "add") d.todos.push({ id: op.id, site: op.site, text: op.text, pri: op.pri !== undefined ? op.pri : (op.urgent ? "優先" : ""), urgent: !!(op.pri || op.urgent), state: "未", order: op.order,
     rep: op.rep || "", floor: op.rep === "階" ? (op.floor || 1) : 0, count: 0, last: 0, by: op.name, at: now });
-  if (op.a === "edit") { const t = find(op.id); if (t) { if (op.text) t.text = op.text; if (op.floor) t.floor = op.floor; } }
   if (op.a === "state") { const t = find(op.id); if (op.state === "消") d.todos = d.todos.filter(x => x.id !== op.id); else setState(t, op.state); }
-  if (op.a === "urgent") { const t = find(op.id); if (t) { t.urgent = !!op.urgent; t.pri = op.urgent ? "優先" : ""; } }
   if (op.a === "set") {
     const t = find(op.id); if (!t) return;
     if (op.text) t.text = op.text;
@@ -549,8 +537,8 @@ function siteCfg() {
   };
   d.returnValue = ""; d.showModal();
 }
-// 足す欄の優先度ボタン（v2：なし→優先→最優先、それより前：急ぎのオン・オフ）
-function priBtn() { return !v2() ? (newPri ? "☑ 急ぎ" : "☐ 急ぎ") : newPri ? `☑ ${newPri}` : "☐ 優先"; }
+// 足す欄の優先度ボタン（なし→優先→最優先）
+function priBtn() { return newPri ? `☑ ${newPri}` : "☐ 優先"; }
 // 優先度を変えたら、その段の一番上に動かす（外したときも、優先なしの段の一番上）
 function setPri(t, p) {
   const tier = st.data.todos.filter(x => x.site === st.site && x.id !== t.id && x.state !== "済" && !x.rep && priOf(x) === p);
@@ -578,8 +566,7 @@ function tmplDlg() {
       if (!d.querySelector(`[data-ti="${i}"]`).checked) return;
       const fi = d.querySelector(`[data-tf="${i}"]`);
       const floor = fi ? parseFloor(fi.value) : 0;
-      if (x.old && v2()) return act({ a: "set", id: x.old.id, rep: x.rep, ...(x.rep === "階" ? { floor } : {}) });
-      if (x.old) act({ a: "state", id: x.old.id, state: "消" });
+      if (x.old) return act({ a: "set", id: x.old.id, rep: x.rep, ...(x.rep === "階" ? { floor } : {}) });
       act({ a: "add", id: uid(), site: st.site, text: x.text, rep: x.rep, floor, order: x.old ? x.old.order : nextOrder() });
     });
   };
@@ -695,8 +682,7 @@ function todoLi(t) {
       <div class="acts">
         ${boss && t.state !== "済" ? `<button type="button" class="ok" data-fin>済にする${nextF}</button>` : ""}
         ${boss && t.state === "済" ? `<button type="button" data-st2="未">未にもどす</button>` : ""}
-        ${t.rep ? "" : v2() ? `<span class="prig">${[...PRI, ""].map(p => `<button type="button" data-pri="${p}" aria-pressed="${priOf(t) === p}" class="${p === "最優先" ? "p1" : p === "優先" ? "p2" : ""}">${p || "なし"}</button>`).join("")}</span>`
-          : `<button type="button" data-urg>${t.urgent ? "急ぎを外す" : "急ぎにする"}</button>`}
+        ${t.rep ? "" : `<span class="prig">${[...PRI, ""].map(p => `<button type="button" data-pri="${p}" aria-pressed="${priOf(t) === p}" class="${p === "最優先" ? "p1" : p === "優先" ? "p2" : ""}">${p || "なし"}</button>`).join("")}</span>`}
         <button type="button" data-edit>直す</button>
         ${boss && t.rep === "階" ? `<button type="button" data-floor>階を直す</button>` : ""}
         ${boss ? `<button type="button" class="del" data-del>消す</button>` : ""}
@@ -707,7 +693,7 @@ function todoLi(t) {
   const picked = picking && pickGet().ids.includes(t.id);
   const pr = t.state === "済" ? "" : priOf(t);
   const pc = pr === "最優先" ? " p1" : pr ? " p2" : "";
-  const pm = !pr ? "" : v2() ? (pr === "最優先" ? "最" : "優") : "急";
+  const pm = !pr ? "" : pr === "最優先" ? "最" : "優";
   return `<li class="todo s-${esc(t.state)}${pc}" data-id="${esc(t.id)}">
     <div class="row" ${sorting ? "" : picking ? `role="checkbox" tabindex="0" data-pick aria-checked="${picked}"` : `role="button" tabindex="0" data-open`} aria-expanded="${openId === t.id}">
       ${picking ? `<span class="pk${picked ? " on" : ""}">${picked ? "✓" : ""}</span>` : ""}
@@ -722,8 +708,6 @@ const memoCan = m => m.who !== "職長" || isLeader();
 // ===== 残材 =====
 // 現場ごとの残材リスト。数はマモノ（ハンパはマモノに換算して入れる）。細かいものは「約」で入れてよい
 // 数は0.5刻みまで（ハンパ1つ＝マモノ0.5など）。＋−は、ふつうは1ずつ、「約」の品目は5ずつ（30以上は10ずつ）。数字をタップすると直接入れられる
-// 残材は Code.gs が残材に対応してから出す（古い Code.gs だと足しても消えてしまうので）
-const zanOn = () => !API_URL || !!st.data.zanOK;
 const siteZans = () => (st.data.zans || []).filter(z => z.site === st.site).sort((a, b) => ((a.order || 0) - (b.order || 0)) || (a.at - b.at));
 const zq = z => `${z.approx ? "約" : ""}${z.qty}${z.unit || ""}`;
 const zStep = z => z.approx ? (z.qty >= 30 ? 10 : 5) : 1;
@@ -870,9 +854,9 @@ function render() {
     ${sorting || picking ? "" : `<div class="hint">いつでも更新OK。項目をタップで状態を変える・直す${boss ? "・済にする・消す" : ""}</div>`}
   </section>
 
-  ${zanOn() && !sorting && !picking ? zanCard() : ""}
+  ${!sorting && !picking ? zanCard() : ""}
 
-  ${v2() && !sorting && !picking ? memoCard() : ""}
+  ${!sorting && !picking ? memoCard() : ""}
 
   <section class="card">
     <h2>🏁 今日の上がり報告 <small>${today()} ${esc(st.site)}</small></h2>
@@ -896,7 +880,7 @@ function render() {
       <label for="f-can">あれば</label><input id="f-can" data-f="can" value="${esc(d.can)}" maxlength="300" placeholder="例：4Fの配線ができる">
     </div>
 
-    <div class="q qrow">残材（現場に残っている材料）${zanOn() && siteZans().length ? `<button type="button" class="qbtn" id="zanFill">📦 残材リストから入れる</button>` : ""}</div>
+    <div class="q qrow">残材（現場に残っている材料）${siteZans().length ? `<button type="button" class="qbtn" id="zanFill">📦 残材リストから入れる</button>` : ""}</div>
     <div class="field"><textarea data-f="zan" rows="${Math.min(14, Math.max(3, (d.zan.match(/\n/g) || []).length + 1))}" maxlength="1000" placeholder="例：CD4-2-3、PF1-0-0、VVF3-3-2、ボックス20個">${esc(d.zan)}</textarea></div>
     <div class="hint" id="zanX">${zanHint(d.zan)}</div>
 
@@ -980,7 +964,7 @@ document.addEventListener("click", async e => {
   if (ds.roof !== undefined) { const i = document.querySelector(`[data-tf="${ds.roof}"]`); if (i) i.value = "R"; return; }
   if (b.id === "rp") { newRep = newRep === "" ? "階" : newRep === "階" ? "回" : ""; b.textContent = REP_LABEL[newRep]; return b.setAttribute("aria-pressed", !!newRep); }
   if (b.id === "urg") {
-    newPri = !v2() ? (newPri ? "" : "優先") : newPri === "" ? "優先" : newPri === "優先" ? "最優先" : "";
+    newPri = newPri === "" ? "優先" : newPri === "優先" ? "最優先" : "";
     b.textContent = priBtn(); b.classList.toggle("p2", newPri === "優先"); return b.setAttribute("aria-pressed", !!newPri);
   }
   if (b.id === "pickBtn") { picking = !picking; openId = ""; return render(); }
@@ -1004,17 +988,16 @@ document.addEventListener("click", async e => {
     if (ds.fin !== undefined && t.rep === "階" && t.floor >= ROOF) { openId = ""; act({ a: "state", id: t.id, state: "消" }); return toast(`${t.text}はRFまで終わり。リストから外しました`); }
     if (ds.fin !== undefined) { openId = ""; act({ a: "state", id: t.id, state: "済" }); return toast(t.rep === "階" ? `済。次は${fl(t.floor)}` : t.rep ? "済。回数を1つ増やしました" : "済にしました"); }
     if (ds.pri !== undefined) { if (priOf(t) !== ds.pri) setPri(t, ds.pri); openId = ""; return render(); }
-    if (ds.urg !== undefined) { openId = ""; return act({ a: "urgent", id: t.id, urgent: !t.urgent }); }
     if (ds.del !== undefined) { openId = ""; return act({ a: "state", id: t.id, state: "消" }); }
     if (ds.floor !== undefined) {
       const v = await ask("階を直す", `${t.text} の今の階（屋上は R）`, t.floor >= ROOF ? "R" : String(t.floor || 1), "", "floor");
       const f = v === null ? 0 : parseFloor(v);
-      if (v !== null && f && f !== t.floor) { openId = ""; return act({ a: "edit", id: t.id, floor: f }); }
+      if (v !== null && f && f !== t.floor) { openId = ""; return act({ a: "set", id: t.id, floor: f }); }
       return;
     }
     if (ds.edit !== undefined) {
       const v = await ask("やることを直す", t.rep === "階" ? "階は済にすると自動で上がります" : "", t.text, "");
-      if (v && v !== t.text) { openId = ""; return act({ a: "edit", id: t.id, text: v.slice(0, 120) }); }
+      if (v && v !== t.text) { openId = ""; return act({ a: "set", id: t.id, text: v.slice(0, 120) }); }
       return;
     }
   }
@@ -1065,7 +1048,7 @@ document.addEventListener("submit", async e => {
     floor = parseFloor(f);
   }
   const pri = newPri; newPri = ""; newRep = "";
-  act({ a: "add", id: uid(), site: st.site, text: v, order: nextOrder(), ...(v2() ? { pri } : { urgent: !!pri }), ...(rep ? { rep, floor } : {}) });
+  act({ a: "add", id: uid(), site: st.site, text: v, order: nextOrder(), pri, ...(rep ? { rep, floor } : {}) });
   setTimeout(() => $("newTodo") && $("newTodo").focus(), 0);
 });
 document.addEventListener("input", e => {

@@ -21,7 +21,8 @@
 //  ・「履歴」シート：足す・状態を変える・済・消す・優先度などのたびに1行ずつ足す（くり返し作業の階ごとの済もここに残る）
 //  ・残材（2026-12-16）：「残材」シートに現場ごと・1品目1行。数はマモノ（ハンパはマモノに換算）、細かいものは「約」。班のみんなが足す・直す・消すができ、履歴に残る。
 //    品名の整理はくろたん（Claude）がシートを直接直す（班が足した品目は「未整理」で入る）
-//  ・返すデータに v:2 を付ける。画面は v を見て新しい機能をオンにする（古い Code.gs のままでも画面は今までどおり動く）
+//  ・返すデータに v:2 を付ける（v2 は 2026-12-16 にデプロイ済み。画面の古い Code.gs 向けの分岐と、v1 の操作「edit」「urgent」は消した）
+//  ・上がり報告の日付・上がり時刻は ' を付けて文字のまま入れる（シートが日付・時刻に変えないように）。前に変わってしまった行は読むときに戻す
 
 const SS_ID = "1D_pVLmi2_iCKIrYk2tyeXGV1O_XhsY8zanm6Usq3JTo"; // 伊藤班ツールデータベースのID（シートは非公開なので、IDだけでは中は見られない）
 
@@ -94,6 +95,12 @@ function mergeX_(cur, add) {
   return j === "{}" ? "" : j.slice(0, 5000);
 }
 const t_ = v => (v instanceof Date) ? v.getTime() : (v ? new Date(v).getTime() : 0);
+// 「12/16」「16:51」はシートが日付・時刻に変えてしまうので、先頭に ' を付けて文字のまま入れる。
+// 前に日付・時刻になってしまった行は、読むときに「12/16」「16:51」に戻す
+const txt_ = v => v ? "'" + v : "";
+const tz_ = () => ss_().getSpreadsheetTimeZone() || "Asia/Tokyo";
+const day_ = v => v instanceof Date ? Utilities.formatDate(v, tz_(), "M/d") : String(v);
+const hm_ = v => v instanceof Date ? Utilities.formatDate(v, tz_(), "H:mm") : String(v);
 const s_ = (v, max) => String(v == null ? "" : v).trim().slice(0, max || 200);
 
 // 合言葉を確かめる。0：だめ／1：班／2：職長
@@ -119,7 +126,7 @@ function data_(level) {
       by: String(r[C.by - 1]), at: t_(r[C.at - 1]), sBy: String(r[C.sBy - 1]), sAt: t_(r[C.sAt - 1]) }));
   const reports = rows_(sheet_("rep"))
     .filter(r => now - t_(r[0]) < REPORT_DAYS * 864e5)
-    .map(r => ({ at: t_(r[0]), date: String(r[1]), name: String(r[2]), site: String(r[3]), up: String(r[4]),
+    .map(r => ({ at: t_(r[0]), date: day_(r[1]), name: String(r[2]), site: String(r[3]), up: hm_(r[4]),
       status: String(r[5]), done: String(r[6]), partial: String(r[7]), other: String(r[8]),
       need: String(r[9]), can: String(r[10]), zan: String(r[11]), note: String(r[12]), zanX: String(r[14] || "") }))
     .reverse();
@@ -260,23 +267,7 @@ function apply_(op, level) {
       log_(name, row, "足す", "", [row[C.urgent - 1], rep && (rep === "階" ? `くり返し ${fl_(row[C.floor - 1])}から` : "くり返し")].filter(Boolean).join("・"));
       return;
     }
-    case "edit": {
-      const sh = sheet_("todo");
-      const row = findTodo_(sh, s_(op.id, 40));
-      const text = s_(op.text, 120);
-      if (!row) return;
-      const was = sh.getRange(row, 1, 1, SH.todo.head.length).getValues()[0];
-      if (text && text !== String(was[C.text - 1])) { sh.getRange(row, C.text).setValue(text); log_(name, was, "直す", was[C.text - 1], text); }
-      if (op.floor && level === 2) { sh.getRange(row, C.floor).setValue(Number(op.floor) || 1); log_(name, was, "階を直す", fl_(was[C.floor - 1]), fl_(op.floor)); }
-      return;
-    }
     case "state": return setState_(s_(op.id, 40), s_(op.state, 10), name, level);
-    case "urgent": {
-      const sh = sheet_("todo");
-      const row = findTodo_(sh, s_(op.id, 40));
-      if (row) { const was = sh.getRange(row, 1, 1, SH.todo.head.length).getValues()[0]; sh.getRange(row, C.urgent).setValue(op.urgent ? "優先" : ""); log_(name, was, "優先度", pri_(was[C.urgent - 1]) || "なし", op.urgent ? "優先" : "なし"); }
-      return;
-    }
     case "set": { // やることを直す（v2）。文字・優先度・その他はみんな、くり返し・階は職長だけ。並びは職長か、優先度を変えるとき
       const sh = sheet_("todo");
       const row = findTodo_(sh, s_(op.id, 40));
@@ -398,8 +389,7 @@ function apply_(op, level) {
       const sh = sheet_("rep");
       const rid = s_(op.rid, 40);
       if (rid && rows_(sh).some(r => String(r[13]) === rid)) return; // 2回届いても1件だけ
-      if (!sh.getRange(1, 15).getValue()) sh.getRange(1, 15).setValue("残材（展開）").setFontWeight("bold"); // 前からあるシートに列を足す
-      sh.appendRow([new Date(), s_(op.date, 20), name, s_(op.site, 40), s_(op.up, 10), s_(op.status, 30),
+      sh.appendRow([new Date(), txt_(s_(op.date, 20)), name, s_(op.site, 40), txt_(s_(op.up, 10)), s_(op.status, 30),
         s_(op.doneText, 1000), s_(op.partialText, 1000), s_(op.other, 300), s_(op.need, 300), s_(op.can, 300),
         s_(op.zan, 1000), s_(op.note, 300), rid, s_(op.zanX, 2000)]);
       (op.doneIds || []).forEach(id => setState_(s_(id, 40), "確認待ち", name, level));
