@@ -190,7 +190,8 @@ dialog .fl input{width:90px!important;text-align:center}
 .zans .zc .zq small{font-size:12px;color:var(--sub);margin-left:1px;font-weight:700}
 .zfoot{display:flex;gap:8px;margin-top:10px}
 .zfoot button{border:1px solid var(--line);background:var(--bg);border-radius:999px;min-height:40px;padding:0 14px;font-weight:700}
-.qbtn{float:right;border:1px solid var(--line);background:var(--bg);border-radius:999px;font-size:12px;font-weight:700;padding:3px 10px;color:var(--ink)}
+.q.qrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.qbtn{margin-left:auto;border:1px solid var(--line);background:var(--bg);border-radius:999px;font-size:12px;font-weight:700;padding:3px 10px;color:var(--ink)}
 .memos{display:grid;gap:4px}
 .memo{border:1px solid var(--line);border-radius:9px}
 .memo .mh{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;padding:6px 10px;min-height:44px;text-align:left;color:var(--ink)}
@@ -895,8 +896,8 @@ function render() {
       <label for="f-can">あれば</label><input id="f-can" data-f="can" value="${esc(d.can)}" maxlength="300" placeholder="例：4Fの配線ができる">
     </div>
 
-    <div class="q">残材（現場に残っている材料）${zanOn() && siteZans().length ? `<button type="button" class="qbtn" id="zanFill">📦 残材リストから入れる</button>` : ""}</div>
-    <div class="field"><textarea data-f="zan" maxlength="1000" placeholder="例：CD4-2-3、PF1-0-0、VVF3-3-2、ボックス20個">${esc(d.zan)}</textarea></div>
+    <div class="q qrow">残材（現場に残っている材料）${zanOn() && siteZans().length ? `<button type="button" class="qbtn" id="zanFill">📦 残材リストから入れる</button>` : ""}</div>
+    <div class="field"><textarea data-f="zan" rows="${Math.min(14, Math.max(3, (d.zan.match(/\n/g) || []).length + 1))}" maxlength="1000" placeholder="例：CD4-2-3、PF1-0-0、VVF3-3-2、ボックス20個">${esc(d.zan)}</textarea></div>
     <div class="hint" id="zanX">${zanHint(d.zan)}</div>
 
     <div class="q">ひとこと</div>
