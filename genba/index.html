@@ -305,8 +305,16 @@ const savePass = () => { try { localStorage.setItem(PASS_KEY, JSON.stringify(pas
 const isLeader = () => !API_URL || st.leader;
 // 送り先の Code.gs が v2 以上なら、優先度の二段階・現場メモなどの新しい機能を使う（送り先なしのときも使う）
 const v2 = () => !API_URL || (st.data.v || 0) >= 2;
-const fromServer = o => ({ sites: o.sites || [], todos: o.todos || [], reports: o.reports || [], memos: o.memos || [], siteX: o.siteX || {}, v: o.v || 1 });
+// スプレッドシートが「12/16」「16:51」を日付・時刻に変えてしまうと、Code.gs から
+// 「Wed Dec 16 2026 00:00:00 GMT+0900 (日本標準時)」のような長い文字で届く。画面側で「12/16」「16:51」に戻す（Code.gs は直さない）
+const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+const longD = s => /GMT[+-]\d{4}/.test(String(s || ""));
+const shortDate = s => { if (!longD(s)) return s; const m = String(s).match(/^\w{3} (\w{3}) (\d{1,2}) \d{4}/); return m ? `${MON[m[1]]}/${Number(m[2])}` : s; };
+const shortTime = s => { if (!longD(s)) return s; const m = String(s).match(/ (\d{1,2}):(\d{2}):\d{2} GMT/); return m ? `${Number(m[1])}:${m[2]}` : s; };
+const fixRep = r => Object.assign({}, r, { date: shortDate(r.date), up: shortTime(r.up) });
+const fromServer = o => ({ sites: o.sites || [], todos: o.todos || [], reports: (o.reports || []).map(fixRep), memos: o.memos || [], siteX: o.siteX || {}, v: o.v || 1 });
 if (!st.data.memos) st.data.memos = [];
+st.data.reports = (st.data.reports || []).map(fixRep);
 // 今日やることのピックアップ。職長が選んで、ボードの一番上に「今日やること」として出す（LINEは告知用）
 // v2 の送り先があれば現場リストの「その他」（today: {d: 日付, ids}）に置いて班のみんなに出す。ないときは職長のスマホの中だけ
 if (!st.picks) st.picks = {};
