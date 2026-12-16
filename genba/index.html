@@ -66,6 +66,7 @@ h1 small{display:block;font-size:12.5px;font-weight:500;opacity:.9;margin-top:4p
 .inbox:focus-within{outline:3px solid var(--g);outline-offset:1px}
 .addrow .urg{flex:none;border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:999px;min-height:32px;padding:0 9px;font-size:12.5px;font-weight:700;white-space:nowrap}
 .addrow .urg[aria-pressed=true]{background:var(--ng);border-color:var(--ng);color:#fff}
+.addrow .rp[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
 .addrow .go{flex:none;width:52px;min-height:46px;border:0;border-radius:12px;background:var(--g);color:#fff;font-size:28px;font-weight:500;line-height:1;display:flex;align-items:center;justify-content:center}
 
 /* やることリスト（1件1行に詰める） */
@@ -141,6 +142,13 @@ dialog .chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:
 dialog .chk input{width:22px;height:22px}
 dialog .fl{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:var(--sub)}
 dialog .fl input{width:90px!important;text-align:center}
+#tmplList{display:grid;gap:2px;max-height:55vh;overflow:auto}
+#tmplList .tr{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:4px 0}
+#tmplList .tr:first-child{border-top:0}
+#tmplList .chk{flex:1;margin:0;flex-wrap:wrap;min-height:44px}
+#tmplList .chk small{width:100%;margin-left:30px;font-size:11.5px;color:var(--warn);font-weight:700}
+#tmplList input[type=number]{width:64px;min-height:42px;text-align:center;font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:8px}
+#tmplList .ev{font-size:12px;color:var(--sub)}
 dialog .btns{display:flex;gap:8px;margin-top:14px}
 dialog .btns button{flex:1;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:700}
 dialog .btns .ok{background:var(--g);color:#fff;border-color:var(--g)}
@@ -195,12 +203,19 @@ footer button{border:0;background:none;color:var(--sub);text-decoration:underlin
   <p style="margin:8px 0 0">終わらせた現場は画面から消えます。データはスプレッドシートに残り、「現場リスト」の × を消せば戻ります</p>
 </form></dialog>
 
+<dialog id="tmplDlg"><form method="dialog">
+  <h3>くり返し作業</h3>
+  <p>入れるものにチェック。階の作業は、今やる階を入れてください（済にすると次の階へ）</p>
+  <div id="tmplList"></div>
+  <div class="btns"><button value="cancel" type="submit">やめる</button><button class="ok" value="ok" type="submit">入れる</button></div>
+</form></dialog>
+
 <dialog id="siteDlg"><form method="dialog">
   <h3>現場を足す</h3>
   <p>班のみんなの画面に出ます</p>
   <input id="siteName" autocomplete="off" placeholder="例：〇〇現場" aria-label="現場名">
   <label class="chk"><input type="checkbox" id="siteTmpl" checked> 躯体のくり返し作業を入れる</label>
-  <label class="fl">仮設照明コンセントの最初の階 <input type="number" id="siteFloor" value="1" min="1" max="99" inputmode="numeric"> F</label>
+  <label class="fl">最初の階 <input type="number" id="siteFloor" value="1" min="1" max="99" inputmode="numeric"> F</label>
   <div class="btns"><button value="cancel" type="submit">やめる</button><button class="ok" value="ok" type="submit">足す</button></div>
 </form></dialog>
 
@@ -217,8 +232,12 @@ const STATE_LABEL = { "未": "", "やりかけ": "途中", "材料待ち": "材�
 // 躯体のくり返し作業（階：済にすると階が上がる／回：回数と前回の日付が増える）
 const TMPL = [
   { text: "仮設照明コンセント取付", rep: "階" },
-  { text: "足場仮設コンセント上げ", rep: "回" },
-  { text: "躯体部材バラし", rep: "回" },
+  { text: "スラブ配管", rep: "階" },
+  { text: "梁落とし", rep: "階" },
+  { text: "壁配管", rep: "階" },
+  { text: "共用部PF管配管", rep: "階" },
+  { text: "足場仮設コンセント上げ", rep: "階" },
+  { text: "躯体部材バラし", rep: "階" },
   { text: "ボイド抜き", rep: "回" },
 ];
 
@@ -236,7 +255,8 @@ const savePass = () => { try { localStorage.setItem(PASS_KEY, JSON.stringify(pas
 const isLeader = () => !API_URL || st.leader;
 
 // ===== 画面の状態 =====
-let openId = "", sorting = false, newUrgent = false, busy = false;
+let openId = "", sorting = false, newUrgent = false, newRep = "", busy = false;
+const REP_LABEL = { "": "🔁 なし", "階": "🔁 階", "回": "🔁 ずっと" };
 
 // ===== 操作（その場で画面に反映して、送り先にもまとめて送る） =====
 function applyLocal(op) {
@@ -381,6 +401,32 @@ function siteCfg() {
   d.returnValue = ""; d.showModal();
 }
 function nextOrder() { return Math.max(0, ...st.data.todos.filter(t => t.site === st.site).map(t => t.order || 0)) + 1; }
+// この現場の「階」の作業で一番上の階（足すときの初期値）
+function curFloor() { return Math.max(0, ...st.data.todos.filter(t => t.site === st.site && t.rep === "階").map(t => t.floor || 0)); }
+// テンプレのうち、まだ入っていない／くり返しの種類が違う（回→階に入れ直す）もの
+function tmplNeed() {
+  const mine = st.data.todos.filter(t => t.site === st.site && t.state !== "済");
+  return TMPL.map(tp => ({ ...tp, old: mine.find(t => t.text === tp.text) }))
+    .filter(x => !x.old || (x.old.rep !== x.rep && x.old.rep));
+}
+function tmplDlg() {
+  const need = tmplNeed(), d = $("tmplDlg"), f0 = curFloor() || 1;
+  $("tmplList").innerHTML = need.map((x, i) => `<div class="tr">
+      <label class="chk"><input type="checkbox" data-ti="${i}" checked> ${esc(x.text)}${x.old ? `<small>回→階に入れ直す</small>` : ""}</label>
+      ${x.rep === "階" ? `<input type="number" data-tf="${i}" value="${f0}" min="1" max="99" inputmode="numeric" aria-label="${esc(x.text)}の階"><span>F</span>` : `<span class="ev">回数で数える</span>`}
+    </div>`).join("");
+  d.onclose = () => {
+    if (d.returnValue !== "ok") return;
+    need.forEach((x, i) => {
+      if (!d.querySelector(`[data-ti="${i}"]`).checked) return;
+      const fi = d.querySelector(`[data-tf="${i}"]`);
+      const floor = fi ? Math.max(1, Math.min(99, parseInt(fi.value, 10) || 1)) : 0;
+      if (x.old) act({ a: "state", id: x.old.id, state: "消" });
+      act({ a: "add", id: uid(), site: st.site, text: x.text, rep: x.rep, floor, order: x.old ? x.old.order : nextOrder() });
+    });
+  };
+  d.returnValue = ""; d.showModal();
+}
 function addTmpl(floor) {
   const has = new Set(st.data.todos.filter(t => t.site === st.site).map(t => t.text));
   TMPL.filter(t => !has.has(t.text)).forEach(t => act({ a: "add", id: uid(), site: st.site, text: t.text, rep: t.rep, floor, order: nextOrder() }));
@@ -526,6 +572,7 @@ function render() {
   const canSend = st.name && d.sts.length;
   const nConfirm = open.filter(t => t.state === "確認待ち").length;
   const hasTmpl = st.data.todos.some(t => t.site === st.site && t.rep);
+  const nNeed = boss ? tmplNeed().length : 0;
 
   $("main").innerHTML = `
   <section class="card">
@@ -536,11 +583,12 @@ function render() {
       <div class="inbox">
         <input id="newTodo" placeholder="例：3F 天井スリーブ" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="やることを足す">
         <button type="button" class="urg" id="urg" aria-pressed="${newUrgent}">${newUrgent ? "☑ 急ぎ" : "☐ 急ぎ"}</button>
+        ${boss ? `<button type="button" class="urg rp" id="rp" aria-pressed="${!!newRep}" aria-label="くり返し">${REP_LABEL[newRep]}</button>` : ""}
       </div>
       <button class="go" type="submit" aria-label="足す">＋</button>
     </form>`}
     ${open.length ? `<ul class="todos" id="openList">${open.map(todoLi).join("")}</ul>` : `<div class="empty">この現場のやることはありません</div>`}
-    ${!sorting && !hasTmpl && boss ? `<button type="button" class="tmplbtn" id="tmplBtn">＋ 躯体のくり返し作業を入れる</button>` : ""}
+    ${!sorting && nNeed ? `<button type="button" class="tmplbtn" id="tmplBtn">${hasTmpl ? `＋ くり返し作業を足す・直す（${nNeed}件）` : "＋ 躯体のくり返し作業を入れる"}</button>` : ""}
     ${done.length && !sorting ? `<details class="donebox"${done.some(t => t.id === openId) ? " open" : ""}><summary>済 ${done.length}件（最近の分）</summary><ul class="todos">${done.map(todoLi).join("")}</ul></details>` : ""}
     ${sorting ? "" : `<div class="hint">いつでも更新OK。項目をタップで状態を変える・直す${boss ? "・済にする・消す" : ""}</div>`}
   </section>
@@ -631,16 +679,13 @@ document.addEventListener("click", async e => {
   if (b.id === "cfgSite") return siteCfg();
   if (b.id === "bossBtn") return bossMode();
   if (ds.site !== undefined) { st.site = ds.site; openId = ""; sorting = false; save(); return render(); }
+  if (b.id === "rp") { newRep = newRep === "" ? "階" : newRep === "階" ? "回" : ""; b.textContent = REP_LABEL[newRep]; return b.setAttribute("aria-pressed", !!newRep); }
   if (b.id === "urg") { newUrgent = !newUrgent; b.textContent = newUrgent ? "☑ 急ぎ" : "☐ 急ぎ"; return b.setAttribute("aria-pressed", newUrgent); }
   if (b.id === "sortBtn") {
     if (sorting) { const ids = [...$("openList").children].map(x => x.dataset.id); sorting = false; return act({ a: "order", site: st.site, ids }); }
     sorting = true; openId = ""; return render();
   }
-  if (b.id === "tmplBtn") {
-    const v = await ask("躯体のくり返し作業", "仮設照明コンセントを何階から始めますか", "1", "", "number");
-    if (v !== null) addTmpl(Number(v) || 1);
-    return;
-  }
+  if (b.id === "tmplBtn") return tmplDlg();
   if (ds.open !== undefined) { openId = openId === tid ? "" : tid; return render(); }
   if (t) {
     if (ds.st2) { openId = ""; return act({ a: "state", id: t.id, state: ds.st2 }); }
@@ -684,13 +729,20 @@ document.addEventListener("click", async e => {
 document.addEventListener("keydown", e => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open]")) { e.preventDefault(); e.target.click(); }
 });
-document.addEventListener("submit", e => {
+document.addEventListener("submit", async e => {
   if (e.target.id !== "addForm") return;
   e.preventDefault();
   const v = $("newTodo").value.trim(); if (!v) return;
   if (!st.name) return askName();
-  const urgent = newUrgent; newUrgent = false;
-  act({ a: "add", id: uid(), site: st.site, text: v, urgent, order: nextOrder() });
+  const rep = isLeader() ? newRep : "";
+  let floor = 0;
+  if (rep === "階") {
+    const f = await ask("階が上がる作業", `「${v}」を何階から始めますか`, String(curFloor() || 1), "", "number");
+    if (f === null) return;
+    floor = Math.max(1, Math.min(99, parseInt(f, 10) || 1));
+  }
+  const urgent = newUrgent; newUrgent = false; newRep = "";
+  act({ a: "add", id: uid(), site: st.site, text: v, urgent, order: nextOrder(), ...(rep ? { rep, floor } : {}) });
   setTimeout(() => $("newTodo") && $("newTodo").focus(), 0);
 });
 document.addEventListener("input", e => {
