@@ -98,6 +98,8 @@ h1 small{display:block;font-size:12.5px;font-weight:500;opacity:.9;margin-top:4p
 .meta{font-size:12px;color:var(--sub)}
 details.donebox{margin-top:8px}
 details.donebox summary{color:var(--sub);font-size:14px;font-weight:700;cursor:pointer;min-height:36px;display:flex;align-items:center}
+.kutai{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line)}
+.kutai .kh{font-size:13px;font-weight:700;color:var(--sub);margin:0 0 6px}
 .tmplbtn{width:100%;margin-top:8px;border:2px dashed var(--line);background:none;border-radius:10px;min-height:44px;font-weight:700;color:var(--sub);font-size:14px}
 
 /* 上がり報告 */
@@ -234,14 +236,15 @@ const STATUS = ["予定どおり終わった", "やり残しあり", "材料待�
 const STATES = [["未", "未"], ["やりかけ", "途中"], ["材料待ち", "材料"], ["段取り待ち", "段取"], ["確認待ち", "確認"]];
 const STATE_LABEL = { "未": "", "やりかけ": "途中", "材料待ち": "材料", "段取り待ち": "段取", "確認待ち": "確認", "済": "済" };
 // 躯体のくり返し作業（階：済にすると階が上がる／回：回数と前回の日付が増える）
+// 並びはこの順で固定（床・壁・梁、そのあと関連作業）。リストでは普通のやることとは別の欄に出す
 const TMPL = [
-  { text: "仮設照明コンセント取付", rep: "階" },
   { text: "スラブ配管", rep: "階" },
-  { text: "梁落とし", rep: "階" },
   { text: "壁配管", rep: "階" },
-  { text: "共用部PF管配管", rep: "階" },
+  { text: "梁落とし", rep: "階" },
   { text: "足場仮設コンセント上げ", rep: "階" },
   { text: "躯体部材バラし", rep: "階" },
+  { text: "仮設照明コンセント取付", rep: "階" },
+  { text: "共用部PF管配管", rep: "階" },
   { text: "ボイド抜き", rep: "回" },
 ];
 
@@ -510,9 +513,12 @@ async function copy(text) {
 // ===== 描画 =====
 function siteTodos() {
   const all = st.data.todos.filter(t => t.site === st.site);
-  const open = all.filter(t => t.state !== "済").sort((a, b) => ((a.order || 0) - (b.order || 0)) || (a.at - b.at));
+  const byOrder = (a, b) => ((a.order || 0) - (b.order || 0)) || (a.at - b.at);
+  const tIdx = t => { const i = TMPL.findIndex(x => x.text === t.text); return i < 0 ? TMPL.length : i; };
+  const todo = all.filter(t => t.state !== "済" && !t.rep).sort(byOrder);
+  const reps = all.filter(t => t.state !== "済" && t.rep).sort((a, b) => (tIdx(a) - tIdx(b)) || byOrder(a, b));
   const done = all.filter(t => t.state === "済").sort((a, b) => b.sAt - a.sAt);
-  return { open, done };
+  return { open: [...todo, ...reps], todo, reps, done };
 }
 
 function drawSync() {
@@ -573,7 +579,7 @@ function render() {
     $("main").innerHTML = `<div class="card"><h2>はじめに</h2><div class="empty">${boss ? "上の「＋ 現場」から現場を足してください。足した現場は班のみんなの画面にも出ます。" : "まだ現場がありません。職長が現場を足すと、ここに出ます。"}</div></div>`;
     return;
   }
-  const { open, done } = siteTodos();
+  const { open, todo, reps: kutai, done } = siteTodos();
   const d = draft();
   const reps = st.data.reports.filter(r => r.site === st.site).slice(0, 6);
   const rtodos = reportable();
@@ -585,8 +591,8 @@ function render() {
 
   $("main").innerHTML = `
   <section class="card">
-    <h2>📋 やることリスト <small>残り${open.length}件${nConfirm ? `・確認待ち${nConfirm}` : ""}</small><span class="sp"></span>
-      ${boss && open.length > 1 ? `<button type="button" id="sortBtn" aria-pressed="${sorting}">${sorting ? "並べ替え完了" : "並べ替え"}</button>` : ""}</h2>
+    <h2>📋 やることリスト <small>残り${todo.length}件${nConfirm ? `・確認待ち${nConfirm}` : ""}</small><span class="sp"></span>
+      ${boss && todo.length > 1 ? `<button type="button" id="sortBtn" aria-pressed="${sorting}">${sorting ? "並べ替え完了" : "並べ替え"}</button>` : ""}</h2>
     ${sorting ? `<div class="hint" style="margin:-2px 0 8px">右の ≡ を押さえたまま上下に動かして、「並べ替え完了」</div>` : `
     <form class="addrow" id="addForm">
       <div class="inbox">
@@ -596,7 +602,8 @@ function render() {
       </div>
       <button class="go" type="submit" aria-label="足す">＋</button>
     </form>`}
-    ${open.length ? `<ul class="todos" id="openList">${open.map(todoLi).join("")}</ul>` : `<div class="empty">この現場のやることはありません</div>`}
+    ${todo.length ? `<ul class="todos" id="openList">${todo.map(todoLi).join("")}</ul>` : `<div class="empty">この現場のやることはありません</div>`}
+    ${kutai.length && !sorting ? `<div class="kutai"><div class="kh">🔁 躯体のくり返し作業</div><ul class="todos">${kutai.map(todoLi).join("")}</ul></div>` : ""}
     ${!sorting && nNeed ? `<button type="button" class="tmplbtn" id="tmplBtn">${hasTmpl ? `＋ くり返し作業を足す・直す（${nNeed}件）` : "＋ 躯体のくり返し作業を入れる"}</button>` : ""}
     ${done.length && !sorting ? `<details class="donebox"${done.some(t => t.id === openId) ? " open" : ""}><summary>済 ${done.length}件（最近の分）</summary><ul class="todos">${done.map(todoLi).join("")}</ul></details>` : ""}
     ${sorting ? "" : `<div class="hint">いつでも更新OK。項目をタップで状態を変える・直す${boss ? "・済にする・消す" : ""}</div>`}
