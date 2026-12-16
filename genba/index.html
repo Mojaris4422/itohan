@@ -107,6 +107,17 @@ h1 small{display:block;font-size:12.5px;font-weight:500;opacity:.9;margin-top:4p
 .meta{font-size:12px;color:var(--sub)}
 details.donebox{margin-top:8px}
 details.donebox summary{color:var(--sub);font-size:14px;font-weight:700;cursor:pointer;min-height:36px;display:flex;align-items:center}
+.pk{flex:none;width:24px;height:24px;border-radius:6px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;color:#fff}
+.pk.on{background:var(--g);border-color:var(--g)}
+.pin{flex:none;font-size:13px}
+.pickbar{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:var(--bg);min-height:36px;padding:0 14px;font-weight:700;font-size:14px;color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--g);color:#fff}
+.pickgo{display:flex;gap:8px;margin-top:12px}
+.pickgo button{flex:1;min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:15px;color:var(--ink)}
+.pickgo .ok{flex:2;background:var(--g);border-color:var(--g);color:#fff}
+.pickgo button:disabled{opacity:.4}
 .kutai{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line)}
 .kutai .kh{font-size:13px;font-weight:700;color:var(--sub);margin:0 0 6px}
 .tmplbtn{width:100%;margin-top:8px;border:2px dashed var(--line);background:none;border-radius:10px;min-height:44px;font-weight:700;color:var(--sub);font-size:14px}
@@ -291,13 +302,23 @@ const isLeader = () => !API_URL || st.leader;
 const v2 = () => !API_URL || (st.data.v || 0) >= 2;
 const fromServer = o => ({ sites: o.sites || [], todos: o.todos || [], reports: o.reports || [], memos: o.memos || [], siteX: o.siteX || {}, v: o.v || 1 });
 if (!st.data.memos) st.data.memos = [];
+// 今日やることのピックアップ（職長のスマホの中だけ。現場ごとに選んだIDと「今日／明日」）
+if (!st.picks) st.picks = {};
+const pickOf = () => st.picks[st.site] || (st.picks[st.site] = { ids: [], day: new Date().getHours() >= 15 ? "明日" : "今日" });
+function pickText() {
+  const pk = pickOf(), { todo, reps } = siteTodos();
+  const list = [...todo, ...reps].filter(t => pk.ids.includes(t.id));
+  const d = new Date(); if (pk.day === "明日") d.setDate(d.getDate() + 1);
+  const head = `【${d.getMonth() + 1}/${d.getDate()}（${"日月火水木金土"[d.getDay()]}） ${st.site} ${pk.day === "明日" ? "明日" : "今日"}やること】`;
+  return [head, ...list.map((t, i) => `${i + 1}. ${label(t)}`)].join("\n");
+}
 // 優先度：最優先・優先・なし。リストは段ごと（最優先→優先→なし）、段の中は並びの順
 const PRI = ["最優先", "優先"];
 const priOf = t => t.pri !== undefined ? (t.pri === "急ぎ" ? "優先" : t.pri) : (t.urgent ? "優先" : "");
 const priRank = t => { const i = PRI.indexOf(priOf(t)); return i < 0 ? PRI.length : i; };
 
 // ===== 画面の状態 =====
-let openId = "", openMemo = "", sorting = false, newPri = "", newRep = "", busy = false;
+let openId = "", openMemo = "", sorting = false, picking = false, newPri = "", newRep = "", busy = false;
 // 屋上（R階）は 100 として持つ。表示は「RF」。入力は「R」でも数字でもOK
 const ROOF = 100;
 const fl = f => (f >= ROOF ? "R" : String(f || 1)) + "F";
@@ -608,15 +629,17 @@ function todoLi(t) {
       <div class="meta">足した：${esc(t.by)} ${md(t.at)}${t.sBy ? `　状態：${esc(t.sBy)} ${md(t.sAt)}` : ""}</div>
     </div>`;
   }
+  const picked = isLeader() && t.state !== "済" && pickOf().ids.includes(t.id);
   const pr = t.state === "済" ? "" : priOf(t);
   const pc = pr === "最優先" ? " p1" : pr ? " p2" : "";
   const pm = !pr ? "" : v2() ? (pr === "最優先" ? "最" : "優") : "急";
   return `<li class="todo s-${esc(t.state)}${pc}" data-id="${esc(t.id)}">
-    <div class="row" ${sorting ? "" : `role="button" tabindex="0" data-open`} aria-expanded="${openId === t.id}">
-      <span class="mk">${STATE_LABEL[t.state] || ""}</span>
+    <div class="row" ${sorting ? "" : picking ? `role="checkbox" tabindex="0" data-pick aria-checked="${picked}"` : `role="button" tabindex="0" data-open`} aria-expanded="${openId === t.id}">
+      ${picking ? `<span class="pk${picked ? " on" : ""}">${picked ? "✓" : ""}</span>` : ""}
+      ${picking && !STATE_LABEL[t.state] ? "" : `<span class="mk">${STATE_LABEL[t.state] || ""}</span>`}
       ${pm ? `<span class="urgmk">${pm}</span>` : ""}
-      <span class="t">${esc(t.text)}</span>${badge}${end}
-    </div>${panel}</li>`;
+      <span class="t">${esc(t.text)}</span>${!picking && picked ? `<span class="pin" title="${esc(pickOf().day)}やることに選んでいる">📌</span>` : ""}${badge}${end}
+    </div>${picking ? "" : panel}</li>`;
 }
 
 // ===== 現場メモ（現場ごとのまとまったメモ。あとで見返す用）=====
@@ -695,8 +718,12 @@ function render() {
   $("main").innerHTML = `
   <section class="card">
     <h2>📋 やることリスト <small>残り${todo.length}件${nConfirm ? `・確認待ち${nConfirm}` : ""}</small><span class="sp"></span>
-      ${boss && todo.length > 1 ? `<button type="button" id="sortBtn" aria-pressed="${sorting}">${sorting ? "並べ替え完了" : "並べ替え"}</button>` : ""}</h2>
-    ${sorting ? `<div class="hint" style="margin:-2px 0 8px">右の ≡ を押さえたまま上下に動かして、「並べ替え完了」</div>` : `
+      ${boss && !sorting && open.length ? `<button type="button" id="pickBtn" aria-pressed="${picking}">${picking ? "選び終わる" : "📌 今日の分"}</button>` : ""}
+      ${boss && !picking && todo.length > 1 ? `<button type="button" id="sortBtn" aria-pressed="${sorting}">${sorting ? "並べ替え完了" : "並べ替え"}</button>` : ""}</h2>
+    ${picking ? `<div class="pickbar">
+        <span class="seg">${["今日", "明日"].map(x => `<button type="button" data-pday="${x}" aria-pressed="${pickOf().day === x}">${x}</button>`).join("")}</span>
+        <span class="hint" style="margin:0">やるものをタップで選ぶ</span>
+      </div>` : sorting ? `<div class="hint" style="margin:-2px 0 8px">右の ≡ を押さえたまま上下に動かして、「並べ替え完了」</div>` : `
     <form class="addrow" id="addForm">
       <div class="inbox">
         <input id="newTodo" placeholder="例：3F 天井スリーブ" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="やることを足す">
@@ -707,12 +734,16 @@ function render() {
     </form>`}
     ${todo.length ? `<ul class="todos" id="openList">${todo.map(todoLi).join("")}</ul>` : `<div class="empty">この現場のやることはありません</div>`}
     ${kutai.length && !sorting ? `<div class="kutai"><div class="kh">🔁 躯体のくり返し作業</div><ul class="todos">${kutai.map(todoLi).join("")}</ul></div>` : ""}
-    ${!sorting && nNeed ? `<button type="button" class="tmplbtn" id="tmplBtn">${hasTmpl ? `＋ くり返し作業を足す・直す（${nNeed}件）` : "＋ 躯体のくり返し作業を入れる"}</button>` : ""}
-    ${done.length && !sorting ? `<details class="donebox"${done.some(t => t.id === openId) ? " open" : ""}><summary>済 ${done.length}件（最近の分）</summary><ul class="todos">${done.map(todoLi).join("")}</ul></details>` : ""}
-    ${sorting ? "" : `<div class="hint">いつでも更新OK。項目をタップで状態を変える・直す${boss ? "・済にする・消す" : ""}</div>`}
+    ${picking ? (() => { const n = open.filter(t => pickOf().ids.includes(t.id)).length; return `<div class="pickgo">
+        <button type="button" class="ok" id="pickCopy"${n ? "" : " disabled"}>LINE用にコピー（${n}件）</button>
+        <button type="button" id="pickClear"${n ? "" : " disabled"}>選び直す</button>
+      </div>`; })() : ""}
+    ${!sorting && !picking && nNeed ? `<button type="button" class="tmplbtn" id="tmplBtn">${hasTmpl ? `＋ くり返し作業を足す・直す（${nNeed}件）` : "＋ 躯体のくり返し作業を入れる"}</button>` : ""}
+    ${done.length && !sorting && !picking ? `<details class="donebox"${done.some(t => t.id === openId) ? " open" : ""}><summary>済 ${done.length}件（最近の分）</summary><ul class="todos">${done.map(todoLi).join("")}</ul></details>` : ""}
+    ${sorting || picking ? "" : `<div class="hint">いつでも更新OK。項目をタップで状態を変える・直す${boss ? "・済にする・消す" : ""}</div>`}
   </section>
 
-  ${v2() && !sorting ? memoCard() : ""}
+  ${v2() && !sorting && !picking ? memoCard() : ""}
 
   <section class="card">
     <h2>🏁 今日の上がり報告 <small>${today()} ${esc(st.site)}</small></h2>
@@ -790,7 +821,7 @@ document.addEventListener("pointercancel", endDrag);
 
 // ===== タップ =====
 document.addEventListener("click", async e => {
-  const b = e.target.closest("button,a,[data-open]"); if (!b) return;
+  const b = e.target.closest("button,a,[data-open],[data-pick]"); if (!b) return;
   const ds = b.dataset;
   const li = b.closest("li.todo"), tid = li && li.dataset.id;
   const t = tid && st.data.todos.find(x => x.id === tid);
@@ -799,7 +830,7 @@ document.addEventListener("click", async e => {
   if (b.id === "addSite") return addSite();
   if (b.id === "cfgSite") return siteCfg();
   if (b.id === "bossBtn") return bossMode();
-  if (ds.site !== undefined) { st.site = ds.site; openId = ""; openMemo = ""; sorting = false; save(); return render(); }
+  if (ds.site !== undefined) { st.site = ds.site; openId = ""; openMemo = ""; sorting = false; picking = false; save(); return render(); }
   if (b.id === "memoAdd") return memoDlg(null);
   if (ds.memo !== undefined) { openMemo = openMemo === ds.memo ? "" : ds.memo; return render(); }
   const mm = (ds.mcopy || ds.medit || ds.mdel) && st.data.memos.find(x => x.id === (ds.mcopy || ds.medit || ds.mdel));
@@ -812,6 +843,14 @@ document.addEventListener("click", async e => {
   if (b.id === "urg") {
     newPri = !v2() ? (newPri ? "" : "優先") : newPri === "" ? "優先" : newPri === "優先" ? "最優先" : "";
     b.textContent = priBtn(); b.classList.toggle("p2", newPri === "優先"); return b.setAttribute("aria-pressed", !!newPri);
+  }
+  if (b.id === "pickBtn") { picking = !picking; openId = ""; return render(); }
+  if (ds.pday) { pickOf().day = ds.pday; save(); return render(); }
+  if (b.id === "pickClear") { pickOf().ids = []; save(); return render(); }
+  if (b.id === "pickCopy") return toast(await copy(pickText()) ? "コピーしました。LINEに貼ってください" : "コピーできませんでした");
+  if (ds.pick !== undefined && tid) {
+    const pk = pickOf(); pk.ids = pk.ids.includes(tid) ? pk.ids.filter(x => x !== tid) : [...pk.ids, tid];
+    save(); return render();
   }
   if (b.id === "sortBtn") {
     if (sorting) { const ids = [...$("openList").children].map(x => x.dataset.id); sorting = false; return act({ a: "order", site: st.site, ids }); }
@@ -861,7 +900,7 @@ document.addEventListener("click", async e => {
   }
 });
 document.addEventListener("keydown", e => {
-  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open]")) { e.preventDefault(); e.target.click(); }
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open],[data-pick]")) { e.preventDefault(); e.target.click(); }
 });
 document.addEventListener("submit", async e => {
   if (e.target.id !== "addForm") return;
