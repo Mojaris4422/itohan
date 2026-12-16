@@ -278,7 +278,7 @@ footer button{border:0;background:none;color:var(--sub);text-decoration:underlin
   <h3 id="zanH">残材の品目を足す</h3>
   <input id="zanI" autocomplete="off" maxlength="60" placeholder="品名（例：CD22、VVF1.6-2C、Fコロ22）" aria-label="品名">
   <div class="dlgrow" style="margin-top:8px">
-    <input id="zanQ" type="number" inputmode="numeric" min="0" placeholder="数" aria-label="数" style="flex:1">
+    <input id="zanQ" type="number" inputmode="decimal" min="0" step="0.5" placeholder="数" aria-label="数" style="flex:1">
     <input id="zanU" autocomplete="off" maxlength="10" placeholder="単位" aria-label="単位" list="zanUnits" style="width:90px">
   </div>
   <datalist id="zanUnits"><option value="巻"><option value="個"><option value="本"><option value="箱"><option value="枚"><option value="m"></datalist>
@@ -720,7 +720,7 @@ function todoLi(t) {
 const memoCan = m => m.who !== "職長" || isLeader();
 // ===== 残材 =====
 // 現場ごとの残材リスト。数はマモノ（ハンパはマモノに換算して入れる）。細かいものは「約」で入れてよい
-// ＋−は、ふつうは1ずつ、「約」の品目は5ずつ（30以上は10ずつ）。数字をタップすると直接入れられる
+// 数は0.5刻みまで（ハンパ1つ＝マモノ0.5など）。＋−は、ふつうは1ずつ、「約」の品目は5ずつ（30以上は10ずつ）。数字をタップすると直接入れられる
 // 残材は Code.gs が残材に対応してから出す（古い Code.gs だと足しても消えてしまうので）
 const zanOn = () => !API_URL || !!st.data.zanOK;
 const siteZans = () => (st.data.zans || []).filter(z => z.site === st.site).sort((a, b) => ((a.order || 0) - (b.order || 0)) || (a.at - b.at));
@@ -756,7 +756,7 @@ function zanDlg(z, focusQty) {
     if (!st.name) return askName();
     if (v === "del") { if (z && confirm(`残材「${z.item}」を消しますか？`)) act({ a: "zanDel", id: z.id }); return; }
     const item = $("zanI").value.trim().slice(0, 60), unit = $("zanU").value.trim().slice(0, 10), approx = $("zanA").checked;
-    const qty = Math.max(0, Math.round(Number(String($("zanQ").value).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))) || 0));
+    const qty = Math.max(0, (x => Math.round(x * 2) / 2)(Number(String($("zanQ").value).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))) || 0));
     if (!item) return toast("品名を入れてください");
     if (z) act({ a: "zanSet", id: z.id, item, qty, unit, approx });
     else act({ a: "zanAdd", id: uid(), site: st.site, item, qty, unit, approx, order: Date.now() });
