@@ -576,18 +576,24 @@ const label = t => t.rep === "階" ? `${fl(t.floor)} ${t.text}` : t.text;
 // 残材の書き方：CD は 16-22-28、VVF は 1.6-2C・1.6-3C・2.0-2C の順に巻数を並べる（例：CD4-2-3、VVF3-3-2）
 // 展開して残す（CD16 4巻・CD22 2巻・CD28 3巻）。書き方に当てはまらないところはそのまま
 const ZAN_SIZES = { CD: ["CD16", "CD22", "CD28"], VVF: ["VVF1.6-2C", "VVF1.6-3C", "VVF2.0-2C"] };
+// 残材の「CD6-5-6」「VVF3-3-2」だけを見つけて、その後ろに（CD16 6巻・…）を足す。
+// 全角の数字や伸ばし棒でそろえるのは見つけた略記の中だけ。ほかの文（ケーブル、ハンパ2２つなど）は打ったまま残す
 function expandZan(text) {
-  const t = String(text || "").replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
-    .replace(/[－−ー‐―]/g, "-").replace(/ｃｄ|ＣＤ/gi, "CD").replace(/ｖｖｆ|ＶＶＦ/gi, "VVF");
-  return t.replace(/\b(CD|VVF)\s*(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?(?![\d.\-CcＣ巻本mｍ])/gi, (m, k, a, b, c) => {
-    const names = ZAN_SIZES[k.toUpperCase()];
-    const out = [a, b, c].map((n, i) => n && Number(n) ? `${names[i]} ${n}巻` : "").filter(Boolean);
-    return out.length ? out.join("・") : m;
+  const raw = String(text || "").trim();
+  const N = "[0-9０-９]+(?:[.．][0-9０-９]+)?", D = "[-－−ー‐―]";
+  const re = new RegExp(`(CD|VVF|ＣＤ|ＶＶＦ)\\s*(${N})${D}(${N})(?:${D}(${N}))?(?![0-9０-９.．\\-－−ー‐―CcＣｃ巻本mｍ])`, "gi");
+  const h = v => v == null ? v : v.replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  return raw.replace(re, (m, k, a, b, c, at) => {
+    if (at > 0 && /[A-Za-zＡ-Ｚａ-ｚ]/.test(raw[at - 1])) return m; // 「XCD」のような別の品名の一部は見ない
+    const names = ZAN_SIZES[h(k).replace(/[Ａ-Ｚａ-ｚ]/g, x => String.fromCharCode(x.charCodeAt(0) - 0xFEE0)).toUpperCase()];
+    const out = [h(a), h(b), h(c)].map((n, i) => n && Number(n) ? `${names[i]} ${n}巻` : "").filter(Boolean);
+    return out.length ? `${m}（${out.join("・")}）` : m;
   });
 }
 function zanHint(text) {
   const x = expandZan(text);
-  return x && x !== String(text || "").trim() ? "→ " + esc(x) : "";
+  const hits = x.match(/[^\s、,，]+（[^（）]*巻）/g); // 展開できた略記だけを出す
+  return hits ? "→ " + esc(hits.join("　")) : "";
 }
 function lineText(op) {
   const L = [`【上がり報告】${op.date} ${op.site}`, `${op.name}　${op.up}上がり　${op.status}`];
@@ -595,7 +601,7 @@ function lineText(op) {
   if (op.partialText) L.push("■途中", op.partialText);
   if (op.other) L.push("■ほかにやった", op.other);
   if (op.need) L.push("■足りない", op.need + (op.can ? `\n→あれば：${op.can}` : ""));
-  if (op.zan) L.push("■残材", op.zan + (op.zanX && op.zanX !== op.zan ? `\n（${op.zanX}）` : ""));
+  if (op.zan) L.push("■残材", op.zanX || op.zan); // 展開した分は略記のすぐ後ろに入っているので、残材は1回だけ出す
   if (op.note) L.push("■ひとこと", op.note);
   return L.join("\n");
 }
