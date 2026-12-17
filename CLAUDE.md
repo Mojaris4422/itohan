@@ -30,7 +30,21 @@ GitHub Pages で公開している：https://mojaris4422.github.io/itohan/
 - Code.gs は「受け取って溜めるだけ」にして、決まりごとはなるべく画面（`genba/index.html`）側に寄せる（README「Code.gs を直す回数を減らす作り」）
 - 新しい項目は Code.gs を直さずに「その他」欄（JSON）に入れられないか先に考える
 - Code.gs を直したら、デプロイは「デプロイを管理 → 鉛筆 → 新バージョン」。URL は変えない（`genba/index.html` の `API_URL` はそのまま）
-- clasp を入れたら、ここにデプロイの手順を書き足す
+- 家のPCには clasp（Google の Apps Script 用コマンド）が入っている。デプロイは下の手順で
+
+### clasp でデプロイする手順（家のPC）
+
+`genba/gas/` の中で打つ。つなぎ先は `.clasp.json`（プロジェクトのID）、公開の設定は `appsscript.json`。ログイン情報（`~/.clasprc.json`）は**リポジトリに絶対に入れない**。
+
+1. `git pull` で最新にする
+2. 本番の今の中身が、前に上げた Code.gs と同じか確かめる（`clasp push` は本番のコードを丸ごと上書きするので、ブラウザで直接直した分があると消える）。リポジトリの外の空フォルダで `clasp clone-script <scriptId>` して見比べる。`genba/gas/` の中で `clasp pull` はしない（Code.gs が上書きされる）
+3. `clasp show-file-status` で、送るのが `Code.gs` と `appsscript.json` の2つだけか見る
+4. たかちゃんに「デプロイしていい？」と聞いてから `clasp push`（ここではまだ公開中の版は変わらない）
+5. `clasp update-deployment <デプロイID> -d "v2.2 〜"` で今のウェブアプリを新しい版にする。デプロイIDは `genba/index.html` の `API_URL` の `/s/` と `/exec` のあいだの文字
+   - **`clasp create-deployment` を `-i` なしで使わない**（別のURLのウェブアプリができてしまう）
+6. `clasp list-deployments` で、そのIDの版（@の番号）が1つ上がったか見る。`API_URL` を開いて `{"ok":false,"err":"pass"}` が返れば動いている。最後に現場ボードを開いて確かめる
+
+元に戻すとき：`clasp update-deployment <デプロイID> -V <前の版の番号>`
 
 ## コミット
 
