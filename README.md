@@ -8,6 +8,8 @@ https://mojaris4422.github.io/itohan/
 - `shared/crimp-data.js`：圧着端子・スリーブの数字（圧着maniaDX と早見表で共用）
 - `genba/`：現場ボード（現場別やることリスト＋上がり報告。送り先は `genba/gas/Code.gs` を Apps Script の別プロジェクト「伊藤班 現場ボード」でウェブアプリとして公開し、そのURLを `genba/index.html` の API_URL に入れる）
 - `hayami/`：早見表（表を足すときは中の TABLES に1件足す。分類は CATS）
+- `CLAUDE.md`：ここで作業するとき（くろたん・Claude Code）の決まり
+- `TODO.md`：次にやること（チャットで決めたことの申し送り）
 
 ブラウザの保存名はツールごとにかぶらないようにする（ドリルは `denko2-drill-v1`、圧着maniaDXは `atchaku-dx-v1`、早見表は `hayami-v1`、現場ボードは `genba-board-v1`）。鍵つきツール共通の合言葉は `itohan-pass-v1`。
 
