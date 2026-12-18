@@ -180,6 +180,11 @@ dialog .fl input{width:90px!important;text-align:center}
 .zanbox[open]>summary{margin-bottom:8px}
 .zcat{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px;padding:4px 10px;border-radius:8px;background:var(--g2);color:var(--ink);font-weight:900;font-size:14px}
 .zcat small{font-weight:500;font-size:12px}
+.sug{display:flex;flex-wrap:wrap;gap:6px}
+.sug:not(:empty){margin-top:8px}
+.sug.wide{grid-column:1/-1}
+.sug.wide:empty{display:none}
+.sug button{border:1px solid var(--g);background:var(--g2);color:var(--ink);border-radius:999px;min-height:42px;padding:0 14px;font-size:15px;font-weight:700}
 .zans{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .zans li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:3px 0}
 .zans li.zero .zn,.zans li.zero .zq{opacity:.45}
@@ -297,6 +302,7 @@ footer button{border:0;background:none;color:var(--sub);text-decoration:underlin
 <dialog id="zanDlg"><form method="dialog">
   <h3 id="zanH">残材の品目を足す</h3>
   <input id="zanI" autocomplete="off" maxlength="60" placeholder="品名（例：CD22、VVF1.6-2C、Fコロ22）" aria-label="品名">
+  <div class="sug" id="sug-zanI"></div>
   <div class="dlgrow" style="margin-top:8px">
     <input id="zanQ" type="number" inputmode="decimal" min="0" step="0.5" placeholder="数" aria-label="数" style="flex:1">
     <input id="zanU" autocomplete="off" maxlength="10" placeholder="単位" aria-label="単位" list="zanUnits" style="width:90px">
@@ -311,6 +317,7 @@ footer button{border:0;background:none;color:var(--sub);text-decoration:underlin
   <h3 id="needH">何が足りない？</h3>
   <p id="needP"></p>
   <input id="needI" autocomplete="off" maxlength="60" placeholder="品名（例：VVF1.6-2C、CD22）" aria-label="品名">
+  <div class="sug" id="sug-needI"></div>
   <input id="needQ" autocomplete="off" maxlength="20" placeholder="数量（例：2巻、10個）" aria-label="数量" style="margin-top:8px">
   <div id="needUBox"><input id="needU" autocomplete="off" maxlength="120" placeholder="何に使う（例：4Fの配線）" aria-label="何に使う" style="margin-top:8px"></div>
   <div id="needStBox"><div class="lbl2">状態（職長）</div><div class="seg" id="needSt"></div></div>
@@ -791,25 +798,92 @@ const memoCan = m => m.who !== "職長" || isLeader();
 // 現場ごとの残材リスト。数はマモノ（ハンパはマモノに換算して入れる）。細かいものは「約」で入れてよい
 // 数は0.5刻みまで（ハンパ1つ＝マモノ0.5など）。＋−は、ふつうは1ずつ、「約」の品目は5ずつ（30以上は10ずつ）。数字をタップすると直接入れられる
 const siteZans = () => (st.data.zans || []).filter(z => z.site === st.site).sort((a, b) => ((a.order || 0) - (b.order || 0)) || (a.at - b.at));
-// カテゴリは「並び」の番号帯で分ける（README「残材の品名のそろえ方」）。[この番号より下, 見出し]。
-// 班が足したばかりの品目は並びがまだ大きい番号なので、同じ品名がほかにあればその番号を借りる。なければ「まだ分けていないもの」
-const ZAN_CATS = [[300, "管"], [500, "電線・ケーブル"], [800, "弱電・耐熱"], [1300, "管の付属品"], [1600, "ボックス・インサート"], [10000, "その他"], [Infinity, "まだ分けていないもの"]];
-const zanOrd = z => z.order < 10000 ? z.order || 0 : ((st.data.zans || []).find(x => x.item === z.item && x.order < 10000) || z).order;
-function zanGroups() {
-  const zs = siteZans().map(z => ({ z, o: zanOrd(z) })).sort((a, b) => (a.o - b.o) || (a.z.at - b.z.at));
-  return ZAN_CATS.map(([max, name], i) => ({ name, list: zs.filter(x => x.o < max && x.o >= (i ? ZAN_CATS[i - 1][0] : -Infinity)).map(x => x.z) })).filter(g => g.list.length);
+// 見出しは「並び」の番号帯で分ける（README「残材のカテゴリ」）。[見出し, から, より下]。この順に出す。中は番号順
+const ZAN_CATS = [["配管", 0, 300], ["ボイド", 1700, 1800], ["躯体部材", 800, 1600], ["仮設", 1600, 1700], ["電線", 300, 800],
+  ["配線部材", 1800, 1900], ["配線器具", 1900, 2000], ["照明器具", 2000, 2100], ["その他", 2100, 10000]];
+const ZAN_NEW = "まだ分けていないもの";
+// 整理済みの品名：[品名, 並び, 単位, 読み（かなで打っても候補に出るように）]。シートの整理済みの品名もここに足して使う
+const ITEMS = [
+  ["CD16", 110, "巻"], ["CD22", 120, "巻"], ["CD28", 130, "巻"], ["PF16", 210, "巻"], ["PF22", 220, "巻"], ["PF28", 230, "巻"],
+  ["VVF1.6-2C", 310, "巻"], ["VVF1.6-3C", 320, "巻"], ["VVF2.0-2C", 330, "巻"], ["IV2.0 緑", 410, "巻", "みどり アース"],
+  ["HP0.9-2C", 510, "巻", "たいねつ 耐熱"], ["HP1.2-3C", 520, "巻", "たいねつ 耐熱"], ["AE0.9-4C", 530, "巻"], ["HP0.9-10P", 540, "巻", "たいねつ 耐熱"],
+  ["5C-FB", 610, "巻", "どうじく 同軸"], ["7C-FB", 615, "巻", "どうじく 同軸"], ["FCPEV0.9-3P", 620, "巻"], ["FCPEV0.9-5P", 630, "巻"],
+  ["VCTF（給湯器リモコン用）", 710, "巻", "きゅうとうき"],
+  ["Fコロ16", 810, "個"], ["Fコロ22", 820, "個"], ["Fコロ28", 830, "個"], ["PF用Fコロ16", 850, "個"], ["PF用Fコロ22", 860, "個"],
+  ["CDカップリング16", 910, "個"], ["CDカップリング22", 920, "個"], ["CDカップリング28", 930, "個"],
+  ["CDコネクタ16", 1010, "個"], ["CDコネクタ22", 1020, "個"], ["CDコネクタ28", 1030, "個"],
+  ["CD曲がりコネクタ16", 1110, "個", "まがりこねくた"], ["CD曲がりコネクタ22", 1120, "個", "まがりこねくた"],
+  ["送りエンド16", 1210, "個", "おくりえんど"], ["プラスエンド16", 1220, "個"], ["プラスエンド22", 1230, "個"],
+  ["インサート", 1310, "個"], ["4×4ボックス", 1410, "個", "よんよん"], ["セーリス", 1420, "個"], ["弁当箱", 1430, "個", "べんとうばこ"],
+  ["小判塗りしろ", 1510, "個", "こばんぬりしろ"], ["丸塗りしろ", 1520, "個", "まるぬりしろ"], ["仮設照明", 1610, "個", "かせつしょうめい"],
+  ["ボイドφ75（4m）", 1710, "本"], ["ボイドφ100（6m）", 1720, "本"], ["木板（500角）", 1810, "枚", "きいた もくばん"],
+];
+// 整理済みの品名ぜんぶ（上の表＋シートの残材・足りないもの）。「未整理」の品名は入れない
+function knownItems() {
+  const m = new Map(ITEMS.map(([name, order, unit, yomi]) => [name, { name, order, unit, yomi: yomi || "" }]));
+  (st.data.zans || []).forEach(z => { if (!z.raw && z.item) m.set(z.item, { yomi: "", ...m.get(z.item), name: z.item, unit: z.unit, order: z.order < 10000 ? z.order : Infinity }); });
+  (st.data.needs || []).forEach(n => { if (!n.raw && n.item && !m.has(n.item)) m.set(n.item, { name: n.item, order: Infinity, unit: "", yomi: "" }); });
+  return m;
 }
+function zanGroups() {
+  const known = knownItems();
+  const ord = z => { const k = known.get(z.item); return k && k.order < 10000 ? k.order : z.order < 10000 ? z.order || 0 : Infinity; };
+  const zs = siteZans().map(z => ({ z, o: ord(z) })).sort((a, b) => (a.o === b.o ? 0 : a.o - b.o) || (a.z.at - b.z.at));
+  return [...ZAN_CATS, [ZAN_NEW, 10000, Infinity]].map(([name, lo, hi]) => ({ name, list: zs.filter(x => x.o >= lo && (x.o < hi || hi === Infinity)).map(x => x.z) })).filter(g => g.list.length);
+}
+// ===== 品名の候補 =====
+// 全角・半角、ひらがな・カタカナ、大文字・小文字、ハイフンや点・φ のあるなしは気にしない
+const sugNorm = v => String(v || "").normalize("NFKC").toUpperCase().replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60)).replace(/×/g, "X").replace(/[-‐－−ー.・φΦϕ()]/g, "");
+function suggest(q) {
+  const ws = String(q || "").split(/[\s　]+/).map(sugNorm).filter(Boolean);
+  if (!ws.length) return [];
+  const list = [...knownItems().values()];
+  if (list.some(k => k.name === q.trim())) return []; // もう選んである
+  return list.map(k => { const n = sugNorm(k.name), y = k.yomi.split(" ").map(sugNorm);
+    return { k, hit: ws.every(w => n.includes(w) || y.some(r => r.startsWith(w))), top: n.startsWith(ws[0]) ? 0 : 1 }; })
+    .filter(x => x.hit).sort((a, b) => (a.top - b.top) || (a.k.order === b.k.order ? 0 : a.k.order - b.k.order)).slice(0, 6).map(x => x.k);
+}
+// 候補を出す欄。multi：「、」や改行で何品目も書く欄（今打っている1品目だけを見る）。next：選んだあとに移る欄
+const SUG = { needI: { next: "needQ" }, zanI: { next: "zanQ", unit: "zanU" }, "f-need": { multi: true }, "f-zan": { multi: true } };
+function sugPart(el) { // 今打っている1品目の範囲
+  if (!SUG[el.id].multi) return [0, el.value.length];
+  const at = el.selectionStart ?? el.value.length, v = el.value;
+  let a = at, b = at;
+  while (a > 0 && !/[\n、,，]/.test(v[a - 1])) a--;
+  while (b < v.length && !/[\n、,，]/.test(v[b])) b++;
+  while (a < b && /\s/.test(v[a])) a++;
+  return [a, b];
+}
+function sugDraw(el) {
+  const box = $("sug-" + el.id); if (!box) return;
+  const [a, b] = sugPart(el);
+  box.innerHTML = suggest(el.value.slice(a, b)).map(k => `<button type="button" data-sug="${esc(k.name)}" data-for="${el.id}">${esc(k.name)}</button>`).join("");
+}
+function sugPick(id, name) {
+  const el = $(id), o = SUG[id], [a, b] = sugPart(el);
+  el.blur(); // 変換の途中なら、ここで確定させてから入れ替える
+  const v = el.value, tail = v.slice(Math.min(b, v.length));
+  const put = name + (o.multi ? " " : "");
+  el.value = (v.slice(0, a) + put + tail).slice(0, el.maxLength > 0 ? el.maxLength : undefined);
+  if (o.unit && !$(o.unit).value) $(o.unit).value = (knownItems().get(name) || {}).unit || "";
+  el.focus(); el.setSelectionRange(a + put.length, a + put.length);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  $("sug-" + id).innerHTML = "";
+  if (o.next) $(o.next).focus();
+}
+// 候補を押しても入力欄からキーボードが外れないようにする
+document.addEventListener("mousedown", e => { if (e.target.closest("[data-sug]")) e.preventDefault(); });
 const zq = z => `${z.approx ? "約" : ""}${z.qty}${z.unit || ""}`;
 const zStep = z => z.approx ? (z.qty >= 30 ? 10 : 5) : 1;
 const zanText = () => zanGroups().flatMap(g => g.list).filter(z => z.qty > 0).map(z => `${z.item} ${zq(z)}`).join("\n");
 function zanCard() {
   const zs = siteZans(), last = zs.reduce((a, z) => z.at > a.at ? z : a, { at: 0 });
-  const nRaw = zs.filter(z => z.raw).length;
+  const known = knownItems(), nRaw = zs.filter(z => z.raw && !known.has(z.item)).length; // 候補から選んだ品名には「未整理」を出さない
   return `<section class="card">
     <details class="zanbox"${st.zanOpen ? " open" : ""}>
       <summary><h2>📦 残材 <small>${zs.length ? `${zs.length}品目${last.at ? `・${md(last.at)} ${esc(last.by)}` : ""}` : ""}</small></h2></summary>
       ${zs.length ? zanGroups().map(g => `<div class="zcat">${g.name}<small>${g.list.length}品目</small></div><ul class="zans">${g.list.map(z => `<li class="${z.qty ? "" : "zero"}">
-        <button type="button" class="zn" data-zedit="${esc(z.id)}">${esc(z.item)}${z.raw ? `<small class="raw">未整理</small>` : ""}</button>
+        <button type="button" class="zn" data-zedit="${esc(z.id)}">${esc(z.item)}${z.raw && !known.has(z.item) ? `<small class="raw">未整理</small>` : ""}</button>
         <span class="zc">
           <button type="button" data-zminus="${esc(z.id)}" aria-label="${esc(z.item)}を減らす"${z.qty ? "" : " disabled"}>−</button>
           <button type="button" class="zq" data-zqty="${esc(z.id)}">${z.approx ? "<i>約</i>" : ""}${z.qty}<small>${esc(z.unit)}</small></button>
@@ -822,6 +896,7 @@ function zanCard() {
 }
 function zanDlg(z, focusQty) {
   const d = $("zanDlg");
+  $("sug-zanI").innerHTML = "";
   $("zanH").textContent = z ? "残材を直す" : "残材の品目を足す";
   $("zanI").value = z ? z.item : ""; $("zanQ").value = z ? z.qty : ""; $("zanU").value = z ? z.unit : "";
   $("zanA").checked = !!z && z.approx; $("zanDel").hidden = !z;
@@ -834,7 +909,7 @@ function zanDlg(z, focusQty) {
     const qty = Math.max(0, (x => Math.round(x * 2) / 2)(Number(String($("zanQ").value).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))) || 0));
     if (!item) return toast("品名を入れてください");
     if (z) act({ a: "zanSet", id: z.id, item, qty, unit, approx });
-    else act({ a: "zanAdd", id: uid(), site: st.site, item, qty, unit, approx, order: Date.now() });
+    else act({ a: "zanAdd", id: uid(), site: st.site, item, qty, unit, approx, order: (o => o < 10000 ? o : Date.now())((knownItems().get(item) || {}).order) });
   };
   d.returnValue = ""; d.showModal();
   setTimeout(() => { const el = z && focusQty ? $("zanQ") : $("zanI"); el.focus(); if (el.select) el.select(); }, 50);
@@ -852,7 +927,7 @@ function needLi(n) {
   const boss = isLeader(), nx = NEED_ST[NEED_ST.indexOf(n.state) + 1];
   return `<li class="nd n-${esc(n.state)}">
     <span class="nmk">${NEED_MK[n.state]}</span>
-    <button type="button" class="nn" data-nedit="${esc(n.id)}"><b>${esc(needLine(n))}</b>${n.raw ? `<small class="raw">未整理</small>` : ""}
+    <button type="button" class="nn" data-nedit="${esc(n.id)}"><b>${esc(needLine(n))}</b>${n.raw && !knownItems().has(n.item) ? `<small class="raw">未整理</small>` : ""}
       <small>${n.use ? `${esc(n.use)}・` : ""}${esc(n.by)} ${md(n.at)}${n.state !== "未発注" && n.sBy ? `　${n.state}：${esc(n.sBy)} ${md(n.sAt)}` : ""}</small></button>
     ${boss && nx ? `<button type="button" class="nnext" data-nnext="${esc(n.id)}">${nx === "発注済" ? "発注した" : "届いた"}</button>` : ""}
   </li>`;
@@ -871,6 +946,7 @@ function needCard() {
 // 足りないものを足す・直す。t：材料待ちにするやること（ひもづける）。n：直す品目
 function needDlg({ t, n } = {}) {
   const d = $("needDlg"), boss = isLeader();
+  $("sug-needI").innerHTML = "";
   $("needH").textContent = n ? "足りないものを直す" : "何が足りない？";
   $("needP").textContent = t ? `「${label(t)}」の材料。わかる分だけでOK（空でも材料待ちにします）` : n && n.todo ? "やることにひもづいています" : "";
   $("needI").value = n ? n.item : ""; $("needQ").value = n ? n.qty : "";
@@ -1034,13 +1110,15 @@ function render() {
 
     <div class="q">足りないもの（何があれば何ができる）</div>
     <div class="field two">
-      <label for="f-need">何が</label><input id="f-need" data-f="need" value="${esc(d.need)}" maxlength="300" placeholder="例：VVF1.6-2C 2巻、CD22 1巻">
+      <label for="f-need">何が</label><input id="f-need" data-f="need" value="${esc(d.need)}" maxlength="300" placeholder="例：VVF1.6-2C 2巻、CD22 1巻" autocomplete="off">
+      <div class="sug wide" id="sug-f-need"></div>
       <label for="f-can">あれば</label><input id="f-can" data-f="can" value="${esc(d.can)}" maxlength="300" placeholder="例：4Fの配線ができる">
     </div>
     <div class="hint">いくつかあるときは「、」で区切る。送ると上の「🧰 足りないもの」にも1つずつ入ります</div>
 
     <div class="q qrow">残材（現場に残っている材料）${siteZans().length ? `<button type="button" class="qbtn" id="zanFill">📦 残材リストから入れる</button>` : ""}</div>
-    <div class="field"><textarea data-f="zan" rows="${Math.min(14, Math.max(3, (d.zan.match(/\n/g) || []).length + 1))}" maxlength="1000" placeholder="例：CD4-2-3、PF1-0-0、VVF3-3-2、ボックス20個">${esc(d.zan)}</textarea></div>
+    <div class="field"><textarea id="f-zan" data-f="zan" rows="${Math.min(14, Math.max(3, (d.zan.match(/\n/g) || []).length + 1))}" maxlength="1000" placeholder="例：CD4-2-3、PF1-0-0、VVF3-3-2、ボックス20個">${esc(d.zan)}</textarea></div>
+    <div class="sug" id="sug-f-zan"></div>
     <div class="hint" id="zanX">${zanHint(d.zan)}</div>
 
     <div class="q">ひとこと</div>
@@ -1097,6 +1175,7 @@ document.addEventListener("click", async e => {
   const ds = b.dataset;
   const li = b.closest("li.todo"), tid = li && li.dataset.id;
   const t = tid && st.data.todos.find(x => x.id === tid);
+  if (ds.sug !== undefined) return sugPick(ds.for, ds.sug);
   if (b.id === "who") return askName();
   if (b.id === "reload") return flush();
   if (b.id === "addSite") return addSite();
@@ -1217,6 +1296,12 @@ document.addEventListener("click", async e => {
 // 残材の開け閉めはスマホに覚えておく
 document.addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("zanbox")) { st.zanOpen = e.target.open; save(); } }, true);
 document.addEventListener("keydown", e => {
+  // 品名のダイアログで Enter を押すと「やめる」になって消えてしまうので、次の欄へ（最後は保存）
+  if (e.key === "Enter" && !e.isComposing && e.target.matches("#needDlg input,#zanDlg input:not([type=checkbox])")) {
+    e.preventDefault();
+    const nx = SUG[e.target.id] && SUG[e.target.id].next;
+    return nx ? $(nx).focus() : e.target.closest("form").querySelector("button.ok").click();
+  }
   if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open],[data-pick]")) { e.preventDefault(); e.target.click(); }
 });
 document.addEventListener("submit", async e => {
@@ -1237,6 +1322,7 @@ document.addEventListener("submit", async e => {
   setTimeout(() => $("newTodo") && $("newTodo").focus(), 0);
 });
 document.addEventListener("input", e => {
+  if (SUG[e.target.id]) sugDraw(e.target);
   const f = e.target.dataset.f;
   if (f) { draft()[f] = e.target.value; save(); if (f === "zan" && $("zanX")) $("zanX").innerHTML = zanHint(e.target.value); }
   if (e.target.id === "up") { draft().up = e.target.value; save(); }
