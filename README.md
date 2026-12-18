@@ -3,6 +3,7 @@
 https://mojaris4422.github.io/itohan/
 
 - `index.html`：ポータル（ツール一覧。ツールを足すときは中の SECTIONS に1行足す）
+- `icon-*.png`・`manifest.webmanifest`：ホーム画面・タブのアイコン（暫定：紺地に黄色の稲妻とΩ）。ポータルの index.html から読んでいる
 - `denko2/`：電工二種 基礎ドリル（旧 denko2-drill リポジトリから移動）
 - `atchaku/`：圧着maniaDX（圧着端子・CE・リングスリーブ・T型コネクタのサイズ）
 - `shared/crimp-data.js`：圧着端子・スリーブの数字（圧着maniaDX と早見表で共用）
