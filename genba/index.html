@@ -111,6 +111,7 @@ details.donebox summary{color:var(--sub);font-size:14px;font-weight:700;cursor:p
 .today.later{border-style:dashed}
 .today .th{font-weight:900;font-size:15px;color:var(--g);margin:0 2px 6px;display:flex;align-items:baseline;gap:8px}
 .today .th small{font-weight:700;font-size:12px;color:var(--sub)}
+.today .th .tclr{margin-left:auto;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;border:1px solid var(--g);background:var(--card);color:var(--g)}
 .kh{font-size:13px;font-weight:700;color:var(--sub);margin:0 0 6px}
 .pk{flex:none;width:24px;height:24px;border-radius:6px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;color:#fff}
 .pk.on{background:var(--g);border-color:var(--g)}
@@ -862,7 +863,7 @@ function render() {
       </div>
       <button class="go" type="submit" aria-label="足す">＋</button>
     </form>`}
-    ${todayList.length ? `<div class="today${pw === "今日" ? "" : " later"}"><div class="th">📌 ${pw.includes("/") ? `${pw}に` : pw}やること<small>${todayList.length}件${pw.includes("/") ? "・前の分" : ""}</small></div><ul class="todos">${todayList.map(todoLi).join("")}</ul></div>` : ""}
+    ${todayList.length ? `<div class="today${pw === "今日" ? "" : " later"}"><div class="th">📌 ${pw.includes("/") ? `${pw}に` : pw}やること<small>${todayList.length}件${pw.includes("/") ? "・前の分" : ""}</small>${pw.includes("/") && isLeader() && !picking ? `<button type="button" class="tclr" id="pickOld">片づける</button>` : ""}</div><ul class="todos">${todayList.map(todoLi).join("")}</ul></div>` : ""}
     ${todoV.length ? `${todayList.length ? `<div class="kh" style="margin-top:12px">ほかのやること</div>` : ""}<ul class="todos" id="openList">${todoV.map(todoLi).join("")}</ul>` : todayList.length ? "" : `<div class="empty">この現場のやることはありません</div>`}
     ${kutaiV.length && !sorting ? (() => { const fA = kutaiV.filter(isBody), fB = kutaiV.filter(t => !isBody(t)), top = topFloor();
       return `<div class="kutai"><div class="kh">🔁 くり返し作業${top ? `<small style="font-weight:500">（${top}階建て）</small>` : ""}</div>
@@ -990,9 +991,17 @@ document.addEventListener("click", async e => {
     newPri = newPri === "" ? "優先" : newPri === "優先" ? "最優先" : "";
     b.textContent = priBtn(); b.classList.toggle("p2", newPri === "優先"); return b.setAttribute("aria-pressed", !!newPri);
   }
-  if (b.id === "pickBtn") { picking = !picking; openId = ""; return render(); }
+  if (b.id === "pickBtn") {
+    picking = !picking; openId = "";
+    // 前の日の分が残ったまま選び始めたら、日付だけ今日（15時すぎなら明日）にする。残っているものはそのまま引き継ぐ
+    const pk = pickGet();
+    if (picking && pk.d < dayAfter(0)) return pickPut({ d: new Date().getHours() >= 15 ? dayAfter(1) : dayAfter(0), ids: pk.ids });
+    return render();
+  }
   if (ds.pday) { const pk = pickGet(); if (pk.d !== ds.pday) pickPut({ d: ds.pday, ids: pk.ids }); return; }
   if (b.id === "pickClear") return pickPut({ d: pickGet().d, ids: [] });
+  // 前の日の「やること」を片づける（やること自体は消えない。ボードの上の枠から外すだけ）
+  if (b.id === "pickOld") { if (!confirm("前の日の「やること」の枠を片づけますか？\nやること自体は消えません")) return; return pickPut({ d: "", ids: [] }); }
   if (b.id === "pickCopy") return toast(await copy(pickText()) ? "コピーしました。LINEに貼ってください" : "コピーできませんでした");
   if (ds.pick !== undefined && tid) {
     const pk = pickGet(); const ids = pk.ids.includes(tid) ? pk.ids.filter(x => x !== tid) : [...pk.ids, tid];
