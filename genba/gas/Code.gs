@@ -1,5 +1,5 @@
 // 現場ボード（現場別やることリスト＋上がり報告）：データを受け取るスクリプト
-// 伊藤班ツールデータベース（スプレッドシート）に「合言葉」「現場リスト」「やることリスト」「上がり報告」「履歴」「現場メモ」「残材」のシートを作って書き込む。
+// 伊藤班ツールデータベース（スプレッドシート）に「合言葉」「現場リスト」「やることリスト」「上がり報告」「履歴」「現場メモ」「残材」「足りないもの」のシートを作って書き込む。
 // シートは最初に使ったときに自動でできる。
 //
 // 置き方（ドリルのスクリプトとは別のプロジェクトにする。同じプロジェクトに入れると doPost がぶつかる）
@@ -13,7 +13,7 @@
 // 合言葉はここ（スプレッドシート側）でだけ確かめる。ページとリポジトリには答えを書かない（README「現場の情報と合言葉」）。
 // 班の合言葉が合わないと、現場の情報は何も返さない。職長の合言葉が合うときだけできること：
 //   やることを済にする・消す・並べ替え、くり返し作業を入れる・階を直す、現場メモを消す・「職長だけ直せる」にする、
-//   現場の設定（足す・名前を直す・終わらせる・その他欄＝階数や今日の分）
+//   足りないものの状態を変える・消す、現場の設定（足す・名前を直す・終わらせる・その他欄＝階数や今日の分）
 
 // ── v2（2026-12-16）：このファイルをなるべく直さなくて済む作り ──
 //  ・優先度は文字で持つ（""／優先／最優先。昔の「急ぎ」は優先として扱う）。段の名前を増やしても画面側だけで済む
@@ -31,6 +31,13 @@
 //    （電波が切れて同じ操作が2回届いても、階が2つ進まない）。次の階を決めるのは画面（現場の階数を見て最上階の次は R）
 //  ・残材の品名を画面から直すと「未整理」に戻す（くろたんが見直せるように）
 //  ・消した（×にした）現場のやることは返さない
+// ── v2.2（2026-12-18）：足りないもの ──
+//  ・「足りないもの」シートに1品目1行でためる（日付・現場・品名・数量・何に使うか・入れた人・状態〈未発注／発注済／届いた〉）
+//  ・入り口は2つ：やることを「材料待ち」にしたときの「何が足りない？」（やることIDでひもづく）と、上がり報告の「足りないもの」
+//    （報告の文を1品目ずつに分けるのは画面。ここは受け取った needs を足すだけ）
+//  ・足すのと品名・数量・何に使うかを直すのはみんな。状態を変える・消すのは職長だけ（くろたんはシートを直接直して発注済にする）
+//  ・やることを済にしたら、ひもづいた足りないものは「届いた」にする。届いた方からやることは動かさない
+//  ・品名は残材と同じ決まりでくろたんがそろえる（班が入れた品目は「未整理」、画面から品名を直しても「未整理」に戻る）
 
 const SS_ID = "1D_pVLmi2_iCKIrYk2tyeXGV1O_XhsY8zanm6Usq3JTo"; // 伊藤班ツールデータベースのID（シートは非公開なので、IDだけでは中は見られない）
 
@@ -45,6 +52,8 @@ const SH = {
   zan:  { name: "残材", head: ["ID", "現場", "品名", "数", "約", "単位", "状態", "並び", "直した人", "直した日時", "その他"] },
   rep:  { name: "上がり報告", head: ["送った日時", "日付", "名前", "現場", "上がり時刻", "状況", "終わったこと", "途中のこと",
     "ほかにやったこと", "足りないもの", "あれば何ができる", "残材", "ひとこと", "ID", "残材（展開）"] },
+  need: { name: "足りないもの", head: ["ID", "日付", "現場", "品名", "数量", "何に使うか", "入れた人", "状態", "やることID",
+    "状態を変えた人", "状態を変えた日時", "品名の整理", "その他"] },
 };
 // やることリストの列（1から数える）
 const C = { id: 1, site: 2, text: 3, pri: 4, state: 5, order: 6, rep: 7, floor: 8, count: 9, last: 10, by: 11, at: 12, sBy: 13, sAt: 14, x: 15 };
@@ -52,7 +61,10 @@ const C = { id: 1, site: 2, text: 3, pri: 4, state: 5, order: 6, rep: 7, floor: 
 const M = { id: 1, site: 2, title: 3, body: 4, who: 5, order: 6, state: 7, by: 8, at: 9, eBy: 10, eAt: 11, x: 12 };
 // 残材の列（1から数える）。数はマモノの数（ハンパはマモノに換算して入れる）。約は「約」か空。状態は「未整理」（班が足したまま）・空（整理済み）・「消」
 const Z = { id: 1, site: 2, item: 3, qty: 4, approx: 5, unit: 6, state: 7, order: 8, by: 9, at: 10, x: 11 };
-const STATES = ["未", "やりかけ", "材料待ち", "段取り待ち", "確認待ち"]; // みんなが付けられる状態（済・消は職長だけ）
+// 足りないものの列（1から数える）。状態は 未発注・発注済・届いた・消。品名の整理は「未整理」（班が入れたまま）か空（くろたんがそろえた）
+const N = { id: 1, at: 2, site: 3, item: 4, qty: 5, use: 6, by: 7, state: 8, todo: 9, sBy: 10, sAt: 11, raw: 12, x: 13 };
+const NEED_STATES = ["未発注", "発注済", "届いた"];
+const STATES = ["未","やりかけ", "材料待ち", "段取り待ち", "確認待ち"]; // みんなが付けられる状態（済・消は職長だけ）
 const KEEP_DONE_DAYS = 3;  // 済になってから何日まで画面に出すか
 const REPORT_DAYS = 3;     // 何日前までの報告を画面に出すか
 
@@ -149,7 +161,41 @@ function data_(level) {
     .map(r => ({ id: String(r[Z.id - 1]), site: String(r[Z.site - 1]), item: String(r[Z.item - 1]), qty: Number(r[Z.qty - 1]) || 0,
       approx: String(r[Z.approx - 1]) === "約", unit: String(r[Z.unit - 1] || ""), raw: String(r[Z.state - 1]) === "未整理",
       order: Number(r[Z.order - 1]) || 0, by: String(r[Z.by - 1]), at: t_(r[Z.at - 1]) }));
-  return { ok: true, v: VERSION, leader: level === 2, sites, siteX, todos, reports, memos, zans };
+  // 足りないもの：届いたものは状態を変えてから KEEP_DONE_DAYS 日まで出す
+  const needs = rows_(sheet_("need"))
+    .filter(r => r[0] && r[N.state - 1] !== "消" && sites.indexOf(String(r[N.site - 1])) >= 0
+      && (r[N.state - 1] !== "届いた" || now - t_(r[N.sAt - 1]) < KEEP_DONE_DAYS * 864e5))
+    .map(r => ({ id: String(r[N.id - 1]), at: t_(r[N.at - 1]), site: String(r[N.site - 1]), item: String(r[N.item - 1]),
+      qty: String(r[N.qty - 1]), use: String(r[N.use - 1]), by: String(r[N.by - 1]),
+      state: NEED_STATES.indexOf(String(r[N.state - 1])) >= 0 ? String(r[N.state - 1]) : "未発注",
+      todo: String(r[N.todo - 1] || ""), sBy: String(r[N.sBy - 1]), sAt: t_(r[N.sAt - 1]), raw: String(r[N.raw - 1]) === "未整理" }));
+  return { ok: true, v: VERSION, leader: level === 2, sites, siteX, todos, reports, memos, zans, needs };
+}
+
+// 足りないものを1品目足す（みんな）。2回届いても1件だけ
+function needAdd_(o, name) {
+  const id = s_(o.id, 40), site = s_(o.site, 40), item = s_(o.item, 60);
+  if (!id || !site || !item) return;
+  const sh = sheet_("need");
+  if (findRow_(sh, id)) return;
+  const row = [];
+  row[N.id - 1] = id; row[N.at - 1] = new Date(); row[N.site - 1] = site; row[N.item - 1] = item; row[N.qty - 1] = txt_(s_(o.qty, 20));
+  row[N.use - 1] = s_(o.use, 120); row[N.by - 1] = name; row[N.state - 1] = "未発注"; row[N.todo - 1] = s_(o.todo, 40);
+  row[N.sBy - 1] = ""; row[N.sAt - 1] = ""; row[N.raw - 1] = "未整理"; row[N.x - 1] = mergeX_("", o.x);
+  sh.appendRow(row);
+  zlog_(name, site, item, "足りないものを足す", "", s_(o.qty, 20), id);
+}
+// やることを済にしたとき、ひもづいた足りないもの（届いた・消 以外）を「届いた」にする
+function needArrived_(todoId, name) {
+  const sh = sheet_("need"), n = sh.getLastRow();
+  if (n < 2 || !todoId) return;
+  const v = sh.getRange(2, 1, n - 1, SH.need.head.length).getValues();
+  v.forEach((r, i) => {
+    if (String(r[N.todo - 1]) !== todoId || r[N.state - 1] === "届いた" || r[N.state - 1] === "消") return;
+    sh.getRange(i + 2, N.state, 1, 1).setValue("届いた");
+    sh.getRange(i + 2, N.sBy, 1, 2).setValues([[name, new Date()]]);
+    zlog_(name, r[N.site - 1], r[N.item - 1], "足りないものの状態", r[N.state - 1], "届いた（やることが済）", r[N.id - 1]);
+  });
 }
 
 // 1列目のIDで行を探す（やること・現場メモ・残材で共通）
@@ -209,6 +255,7 @@ function setState_(id, state, name, level, opt) {
   }
   r[C.state - 1] = state; r[C.sBy - 1] = name; r[C.sAt - 1] = new Date();
   sh.getRange(row, 1, 1, r.length).setValues([r]);
+  if (isRep || state === "済") needArrived_(String(r[C.id - 1]), name); // 済にしたら、ひもづいた足りないものは届いた
 }
 
 // 1つの操作を書き込む
@@ -241,7 +288,7 @@ function apply_(op, level) {
       const r = list.findIndex(x => String(x[0]) === from);
       if (r < 0) return;
       sh.getRange(r + 2, 1).setValue(to);
-      [["todo", C.site], ["rep", 4], ["memo", M.site], ["zan", Z.site]].forEach(([k, col]) => {
+      [["todo", C.site], ["rep", 4], ["memo", M.site], ["zan", Z.site], ["need", N.site]].forEach(([k, col]) => {
         const s2 = sheet_(k), n = s2.getLastRow();
         if (n < 2) return;
         const rg = s2.getRange(2, col, n - 1, 1), v = rg.getValues();
@@ -379,6 +426,29 @@ function apply_(op, level) {
       zlog_(name, r[Z.site - 1], r[Z.item - 1], "残材を消す", zq_(r), "", r[Z.id - 1]);
       return;
     }
+    case "needAdd": return needAdd_(op, name); // 足りないものを足す（みんな）。材料待ちから入れるときは todo にやることID
+    case "needSet": { // 足りないものを直す。品名・数量・何に使うかはみんな（品名を直すと未整理に戻る）。状態（消も）は職長だけ
+      const sh = sheet_("need");
+      const row = findRow_(sh, s_(op.id, 40));
+      if (!row) return;
+      const r = sh.getRange(row, 1, 1, SH.need.head.length).getValues()[0];
+      if (r[N.state - 1] === "消") return;
+      const was = r.slice();
+      if (op.item !== undefined && s_(op.item, 60) && s_(op.item, 60) !== String(r[N.item - 1])) {
+        r[N.item - 1] = s_(op.item, 60); r[N.raw - 1] = "未整理";
+      }
+      r[N.qty - 1] = txt_(op.qty !== undefined ? s_(op.qty, 20) : s_(r[N.qty - 1], 20)); // 書き戻すときも文字のまま（2/3 などが日付にならないように）
+      if (op.use !== undefined) r[N.use - 1] = s_(op.use, 120);
+      const ns = s_(op.state, 10);
+      if (level === 2 && (NEED_STATES.indexOf(ns) >= 0 || ns === "消") && ns !== String(r[N.state - 1])) {
+        r[N.state - 1] = ns; r[N.sBy - 1] = name; r[N.sAt - 1] = new Date();
+        zlog_(name, r[N.site - 1], r[N.item - 1], ns === "消" ? "足りないものを消す" : "足りないものの状態", was[N.state - 1], ns === "消" ? "" : ns, r[N.id - 1]);
+      }
+      if (op.x !== undefined) r[N.x - 1] = mergeX_(r[N.x - 1], op.x);
+      sh.getRange(row, 1, 1, r.length).setValues([r]);
+      if (String(was[N.item - 1]) !== String(r[N.item - 1])) zlog_(name, r[N.site - 1], r[N.item - 1], "足りないものの品名", was[N.item - 1], r[N.item - 1], r[N.id - 1]);
+      return;
+    }
     case "order": { // 並べ替え（職長だけ）。ids の順に 並び を振り直す
       if (level < 2) return;
       const sh = sheet_("todo");
@@ -397,6 +467,8 @@ function apply_(op, level) {
         s_(op.zan, 1000), s_(op.note, 300), rid, s_(op.zanX, 2000)]);
       (op.doneIds || []).forEach(id => setState_(s_(id, 40), "確認待ち", name, level));
       (op.partialIds || []).forEach(id => setState_(s_(id, 40), "やりかけ", name, level));
+      // 「足りないもの」の欄を画面が1品目ずつに分けたもの（v2.2）
+      (op.needs || []).slice(0, 20).forEach(o => needAdd_(Object.assign({}, o, { site: op.site }), name));
       return;
     }
   }
