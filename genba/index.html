@@ -863,7 +863,7 @@ function render() {
       </div>
       <button class="go" type="submit" aria-label="足す">＋</button>
     </form>`}
-    ${todayList.length ? `<div class="today${pw === "今日" ? "" : " later"}"><div class="th">📌 ${pw.includes("/") ? `${pw}に` : pw}やること<small>${todayList.length}件${pw.includes("/") ? "・前の分" : ""}</small>${pw.includes("/") && isLeader() && !picking ? `<button type="button" class="tclr" id="pickOld">片づける</button>` : ""}</div><ul class="todos">${todayList.map(todoLi).join("")}</ul></div>` : ""}
+    ${todayList.length ? `<div class="today${pw === "今日" ? "" : " later"}"><div class="th">📌 ${pw.includes("/") ? `${pw}に` : pw}やること<small>${todayList.length}件${pw.includes("/") ? "・前の分" : ""}</small>${pw.includes("/") && isLeader() && !picking ? `<button type="button" class="tclr" id="pickOld">📌 外す</button>` : ""}</div><ul class="todos">${todayList.map(todoLi).join("")}</ul></div>` : ""}
     ${todoV.length ? `${todayList.length ? `<div class="kh" style="margin-top:12px">ほかのやること</div>` : ""}<ul class="todos" id="openList">${todoV.map(todoLi).join("")}</ul>` : todayList.length ? "" : `<div class="empty">この現場のやることはありません</div>`}
     ${kutaiV.length && !sorting ? (() => { const fA = kutaiV.filter(isBody), fB = kutaiV.filter(t => !isBody(t)), top = topFloor();
       return `<div class="kutai"><div class="kh">🔁 くり返し作業${top ? `<small style="font-weight:500">（${top}階建て）</small>` : ""}</div>
@@ -1000,8 +1000,8 @@ document.addEventListener("click", async e => {
   }
   if (ds.pday) { const pk = pickGet(); if (pk.d !== ds.pday) pickPut({ d: ds.pday, ids: pk.ids }); return; }
   if (b.id === "pickClear") return pickPut({ d: pickGet().d, ids: [] });
-  // 前の日の「やること」を片づける（やること自体は消えない。ボードの上の枠から外すだけ）
-  if (b.id === "pickOld") { if (!confirm("前の日の「やること」の枠を片づけますか？\nやること自体は消えません")) return; return pickPut({ d: "", ids: [] }); }
+  // 前の日の📌を外す（やること自体は消えない。ボードの上の枠から外すだけ）
+  if (b.id === "pickOld") { if (!confirm("前の日の📌を外しますか？\nやること自体は消えずに、下のリストに戻ります")) return; return pickPut({ d: "", ids: [] }); }
   if (b.id === "pickCopy") return toast(await copy(pickText()) ? "コピーしました。LINEに貼ってください" : "コピーできませんでした");
   if (ds.pick !== undefined && tid) {
     const pk = pickGet(); const ids = pk.ids.includes(tid) ? pk.ids.filter(x => x !== tid) : [...pk.ids, tid];
