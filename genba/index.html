@@ -178,6 +178,8 @@ dialog .fl input{width:90px!important;text-align:center}
 .zanbox>summary h2::after{content:"▼";color:var(--sub);font-size:11px;margin-left:auto}
 .zanbox[open]>summary h2::after{content:"▲"}
 .zanbox[open]>summary{margin-bottom:8px}
+.zcat{display:flex;align-items:baseline;gap:8px;margin:14px 0 2px;padding:4px 10px;border-radius:8px;background:var(--g2);color:var(--ink);font-weight:900;font-size:14px}
+.zcat small{font-weight:500;font-size:12px}
 .zans{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .zans li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:3px 0}
 .zans li.zero .zn,.zans li.zero .zq{opacity:.45}
@@ -789,22 +791,30 @@ const memoCan = m => m.who !== "職長" || isLeader();
 // 現場ごとの残材リスト。数はマモノ（ハンパはマモノに換算して入れる）。細かいものは「約」で入れてよい
 // 数は0.5刻みまで（ハンパ1つ＝マモノ0.5など）。＋−は、ふつうは1ずつ、「約」の品目は5ずつ（30以上は10ずつ）。数字をタップすると直接入れられる
 const siteZans = () => (st.data.zans || []).filter(z => z.site === st.site).sort((a, b) => ((a.order || 0) - (b.order || 0)) || (a.at - b.at));
+// カテゴリは「並び」の番号帯で分ける（README「残材の品名のそろえ方」）。[この番号より下, 見出し]。
+// 班が足したばかりの品目は並びがまだ大きい番号なので、同じ品名がほかにあればその番号を借りる。なければ「まだ分けていないもの」
+const ZAN_CATS = [[300, "管"], [500, "電線・ケーブル"], [800, "弱電・耐熱"], [1300, "管の付属品"], [1600, "ボックス・インサート"], [10000, "その他"], [Infinity, "まだ分けていないもの"]];
+const zanOrd = z => z.order < 10000 ? z.order || 0 : ((st.data.zans || []).find(x => x.item === z.item && x.order < 10000) || z).order;
+function zanGroups() {
+  const zs = siteZans().map(z => ({ z, o: zanOrd(z) })).sort((a, b) => (a.o - b.o) || (a.z.at - b.z.at));
+  return ZAN_CATS.map(([max, name], i) => ({ name, list: zs.filter(x => x.o < max && x.o >= (i ? ZAN_CATS[i - 1][0] : -Infinity)).map(x => x.z) })).filter(g => g.list.length);
+}
 const zq = z => `${z.approx ? "約" : ""}${z.qty}${z.unit || ""}`;
 const zStep = z => z.approx ? (z.qty >= 30 ? 10 : 5) : 1;
-const zanText = () => siteZans().filter(z => z.qty > 0).map(z => `${z.item} ${zq(z)}`).join("\n");
+const zanText = () => zanGroups().flatMap(g => g.list).filter(z => z.qty > 0).map(z => `${z.item} ${zq(z)}`).join("\n");
 function zanCard() {
   const zs = siteZans(), last = zs.reduce((a, z) => z.at > a.at ? z : a, { at: 0 });
   const nRaw = zs.filter(z => z.raw).length;
   return `<section class="card">
     <details class="zanbox"${st.zanOpen ? " open" : ""}>
       <summary><h2>📦 残材 <small>${zs.length ? `${zs.length}品目${last.at ? `・${md(last.at)} ${esc(last.by)}` : ""}` : ""}</small></h2></summary>
-      ${zs.length ? `<ul class="zans">${zs.map(z => `<li class="${z.qty ? "" : "zero"}">
+      ${zs.length ? zanGroups().map(g => `<div class="zcat">${g.name}<small>${g.list.length}品目</small></div><ul class="zans">${g.list.map(z => `<li class="${z.qty ? "" : "zero"}">
         <button type="button" class="zn" data-zedit="${esc(z.id)}">${esc(z.item)}${z.raw ? `<small class="raw">未整理</small>` : ""}</button>
         <span class="zc">
           <button type="button" data-zminus="${esc(z.id)}" aria-label="${esc(z.item)}を減らす"${z.qty ? "" : " disabled"}>−</button>
           <button type="button" class="zq" data-zqty="${esc(z.id)}">${z.approx ? "<i>約</i>" : ""}${z.qty}<small>${esc(z.unit)}</small></button>
           <button type="button" data-zplus="${esc(z.id)}" aria-label="${esc(z.item)}を増やす">＋</button>
-        </span></li>`).join("")}</ul>` : `<div class="empty">まだ残材がありません。「＋ 品目」で足してください</div>`}
+        </span></li>`).join("")}</ul>`).join("") : `<div class="empty">まだ残材がありません。「＋ 品目」で足してください</div>`}
       <div class="zfoot"><button type="button" id="zanAdd">＋ 品目</button>${zs.length ? `<button type="button" id="zanCopy">コピー</button>` : ""}</div>
       <div class="hint">数はマモノで。ハンパはマモノに換算して入れてください。細かいものは「約」でOK${nRaw ? `<br>「未整理」は、あとでくろたんが品名をそろえます` : ""}</div>
     </details>
