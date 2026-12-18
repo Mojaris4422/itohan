@@ -318,7 +318,8 @@ const STATES = [["未", "未"], ["やりかけ", "途中"], ["材料待ち", "�
 const STATE_LABEL = { "未": "", "やりかけ": "途中", "材料待ち": "材料", "段取り待ち": "段取", "確認待ち": "確認", "済": "済" };
 // 躯体のくり返し作業（階：済にすると階が上がる／回：回数と前回の日付が増える）
 // 並びはこの順で固定（床・壁・梁、そのあと関連作業）。リストでは普通のやることとは別の「くり返し作業」欄に出す
-// その欄の中は「階が上がる」→「ずっと」の順。テンプレのものが先、自分で足したものはそのあと足した順
+// その欄の中は「躯体の配管」（スラブ・壁・梁）と「躯体の日のほかの作業」の小見出しで分ける。
+// それぞれの中は「階が上がる」→「ずっと」の順。テンプレのものが先、自分で足したものはそのあと足した順
 const TMPL = [
   { text: "スラブ配管", rep: "階" },
   { text: "壁配管", rep: "階" },
@@ -329,6 +330,9 @@ const TMPL = [
   { text: "共用部PF管配管", rep: "階" },
   { text: "ボイド抜き", rep: "回" },
 ];
+// くり返し作業の欄は「躯体の配管」と「躯体の日のほかの作業」の小見出しで分ける。自分で足したものはほかの作業の方
+const BODY = ["スラブ配管", "壁配管", "梁落とし"];
+const isBody = t => BODY.includes(t.text);
 
 // ===== 保存 =====
 const $ = id => document.getElementById(id);
@@ -860,10 +864,10 @@ function render() {
     </form>`}
     ${todayList.length ? `<div class="today${pw === "今日" ? "" : " later"}"><div class="th">📌 ${pw.includes("/") ? `${pw}に` : pw}やること<small>${todayList.length}件${pw.includes("/") ? "・前の分" : ""}</small></div><ul class="todos">${todayList.map(todoLi).join("")}</ul></div>` : ""}
     ${todoV.length ? `${todayList.length ? `<div class="kh" style="margin-top:12px">ほかのやること</div>` : ""}<ul class="todos" id="openList">${todoV.map(todoLi).join("")}</ul>` : todayList.length ? "" : `<div class="empty">この現場のやることはありません</div>`}
-    ${kutaiV.length && !sorting ? (() => { const fA = kutaiV.filter(t => t.rep === "階"), fB = kutaiV.filter(t => t.rep !== "階"), top = topFloor();
+    ${kutaiV.length && !sorting ? (() => { const fA = kutaiV.filter(isBody), fB = kutaiV.filter(t => !isBody(t)), top = topFloor();
       return `<div class="kutai"><div class="kh">🔁 くり返し作業${top ? `<small style="font-weight:500">（${top}階建て）</small>` : ""}</div>
-        ${fA.length ? `${fB.length ? `<div class="kh2">階が上がる</div>` : ""}<ul class="todos">${fA.map(todoLi).join("")}</ul>` : ""}
-        ${fB.length ? `${fA.length ? `<div class="kh2">ずっとくり返す</div>` : ""}<ul class="todos">${fB.map(todoLi).join("")}</ul>` : ""}</div>`; })() : ""}
+        ${fA.length ? `${fB.length ? `<div class="kh2">躯体の配管</div>` : ""}<ul class="todos">${fA.map(todoLi).join("")}</ul>` : ""}
+        ${fB.length ? `${fA.length ? `<div class="kh2">躯体の日のほかの作業</div>` : ""}<ul class="todos">${fB.map(todoLi).join("")}</ul>` : ""}</div>`; })() : ""}
     ${picking ? (() => { const n = pickList().length; return `<div class="pickgo">
         <button type="button" class="ok" id="pickCopy"${n ? "" : " disabled"}>LINE用にコピー（${n}件）</button>
         <button type="button" id="pickClear"${n ? "" : " disabled"}>選び直す</button>
