@@ -239,6 +239,12 @@ dialog .fl input{width:90px!important;text-align:center}
 .iz .ic[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
 .iz .ic:disabled{border-style:dashed;cursor:default}
 .iz .no{text-align:center;color:var(--sub);opacity:.5}
+.iz .ic.pick[aria-pressed=false]{border-style:dashed;color:var(--sub);font-weight:500}
+.iz .off .in{color:var(--sub);font-weight:500}
+.iz .ic.st{font-size:15px}
+.sgcat{margin:12px 0 0}
+.sgoff{width:100%;text-align:left;border:2px dashed var(--line);background:none;border-radius:10px;padding:8px 10px;min-height:48px;font-size:13.5px;line-height:1.5;color:var(--sub)}
+.sgoff b{display:block;color:var(--ink);font-size:14px}
 .izfree{border:1px solid var(--line);border-radius:9px;padding:8px 10px}
 .izfree b{font-size:13px;color:var(--sub)}
 .izfree pre{margin:2px 0 0!important}
@@ -332,13 +338,23 @@ footer button{border:0;background:none;color:var(--sub);text-decoration:underlin
   <div class="btns"><button value="cancel" type="submit">やめる</button><button class="del" value="del" type="submit" id="inzuDel">消す</button><button class="ok" value="ok" type="submit" id="inzuOk">保存</button></div>
 </form></dialog>
 
+<dialog id="sagyoDlg"><form method="dialog">
+  <h3 id="sagyoH">作業を足す</h3>
+  <p id="sagyoP"></p>
+  <input id="sagyoI" autocomplete="off" maxlength="40" placeholder="作業の名前" aria-label="作業の名前">
+  <div class="lbl2">分け方</div><div class="seg" id="sagyoCat"></div>
+  <div class="izrow" id="sagyoUse"><label class="chk"><input type="checkbox" id="sagyoSc"> スラブ</label><label class="chk"><input type="checkbox" id="sagyoWc"> 壁</label></div>
+  <p class="izerr" id="sagyoErr" role="alert"></p>
+  <div class="btns"><button value="cancel" type="submit">やめる</button><button class="del" value="del" type="submit" id="sagyoDel">消す</button><button class="ok" value="ok" type="submit" id="sagyoOk">保存</button></div>
+</form></dialog>
+
 <dialog id="inzuVDlg"><form method="dialog">
   <h3 id="inzuVH">員数表を作る</h3>
   <p>何階から使う？（屋上は R）</p>
   <div class="dlgrow"><input id="inzuVF" autocomplete="off" maxlength="3" inputmode="numeric" aria-label="何階から"><button type="button" class="rbtn" id="inzuVR">R</button></div>
   <label class="chk"><input type="radio" name="inzuFrom" value="copy" id="inzuVC"> <span id="inzuVCt"></span></label>
-  <label class="chk"><input type="radio" name="inzuFrom" value="base" id="inzuVB"> よく使う品目を入れておく</label>
-  <label class="chk"><input type="radio" name="inzuFrom" value="empty" id="inzuVE"> 空から作る</label>
+  <label class="chk"><input type="radio" name="inzuFrom" value="base" id="inzuVB"> <span id="inzuVBt"></span></label>
+  <label class="chk" id="inzuVEl"><input type="radio" name="inzuFrom" value="empty" id="inzuVE"> 空から作る</label>
   <p class="izerr" id="inzuVErr" role="alert"></p>
   <div class="btns"><button value="cancel" type="submit">やめる</button><button class="ok" value="ok" type="submit" id="inzuVOk">作る</button></div>
 </form></dialog>
@@ -455,7 +471,8 @@ const priOf = t => t.pri === "急ぎ" ? "優先" : (t.pri || "");
 const priRank = t => { const i = PRI.indexOf(priOf(t)); return i < 0 ? PRI.length : i; };
 
 // ===== 画面の状態 =====
-let inzuSel = ""; // 員数表で見ている版（空なら「今の階」）
+let verSel = { inzu: "", sagyo: "" }; // 員数表・作業リストで見ている版（空なら「今の階」）
+let sagyoPick = ""; // 作業を選んでいる版（空なら選んでいない）
 let openId = "", openMemo = "", sorting = false, picking = false, newPri = "", newRep = "", busy = false;
 // 屋上（R階）は 100 として持つ。表示は「RF」。入力は「R」でも数字でもOK
 const ROOF = 100;
@@ -1033,6 +1050,7 @@ function needDlg({ t, n } = {}) {
 //  本文：1行目は見出し、次から「ID・品名・スラブ・壁」をタブで区切る（空＝使わない、○＝使うけど数なし）。【自由欄】の行から下は自由に書く欄
 //  チェック：x の s_ID（スラブ）・w_ID（壁）に「何階の分として積んだか」を入れる。今の階と同じ数字のときだけ付いて見えるので、階が進むと勝手に外れる
 //  （本文に入れずに x に1つずつ持つのは、2人が同時に押しても片方が消えないようにするため）
+const VER_NAME = { inzu: "員数表", sagyo: "作業リスト" };
 const INZU_HEAD = "員数表\t品名\tスラブ\t壁", INZU_FREE = "【自由欄】";
 const INZU_COLS = [["s", "スラブ", "スラブ配管"], ["w", "壁", "壁配管"]]; // [印, 見出し, 今の階を見るくり返し作業]
 // よく使う品目：[品名, スラブ, 壁]
@@ -1041,7 +1059,7 @@ const INZU_BASE = [["CD28", "○", ""], ["Fコロ16", "○", ""], ["Fコロ28", 
   ["CDコネクタ16", "", "○"], ["CDコネクタ22", "", "○"], ["CDコネクタ28", "", "○"],
   ["プラスエンド22", "○", ""], ["カップエンド16", "○", ""], ["コブラ", "○", ""],
   ["4×4ボックス", "", "9"], ["セーリス", "", "6"], ["小判塗りしろ", "", "8"], ["丸塗りしろ", "", "1"]];
-const siteInzu = () => (st.data.memos || []).filter(m => m.site === st.site && m.x && m.x.k === "inzu").sort((a, b) => (a.x.f - b.x.f) || (a.at - b.at));
+const siteInzu = (k = "inzu") => (st.data.memos || []).filter(m => m.site === st.site && m.x && m.x.k === k).sort((a, b) => (a.x.f - b.x.f) || (a.at - b.at));
 function inzuParse(m) {
   const ls = String(m.body || "").split("\n"), i = ls.indexOf(INZU_FREE);
   return { items: ls.slice(1, i < 0 ? undefined : i).map(l => l.split("\t")).filter(p => p[0] && p[1]).map(p => ({ id: p[0], name: p[1], s: p[2] || "", w: p[3] || "" })),
@@ -1049,13 +1067,13 @@ function inzuParse(m) {
 }
 const inzuBody = ({ items, free }) => [INZU_HEAD, ...items.map(x => [x.id, x.name, x.s, x.w].join("\t")), ...(free ? [INZU_FREE, free] : [])].join("\n");
 // その階で使う版。1F はまるごと別なので、1F の版は 1F だけ。2F から上は、その階までで一番上の版
-function inzuVer(f) {
-  const vs = siteInzu();
+function inzuVer(f, k) {
+  const vs = siteInzu(k);
   return !f ? undefined : f <= 1 ? vs.find(m => m.x.f === 1) : vs.filter(m => m.x.f > 1 && m.x.f <= f).pop();
 }
 const inzuName = f => f === 1 || f >= ROOF ? fl(f) : `${fl(f)}〜`;
 function inzuLabel(m) {
-  const nx = siteInzu().find(x => x.x.f > m.x.f), f = m.x.f;
+  const nx = siteInzu(m.x.k).find(x => x.x.f > m.x.f), f = m.x.f;
   return f === 1 || f >= ROOF || !nx || nx.x.f >= ROOF ? inzuName(f) : nx.x.f - 1 === f ? fl(f) : `${fl(f)}〜${fl(nx.x.f - 1)}`;
 }
 // 今の階：くり返し作業の「スラブ配管」「壁配管」の階。片方しかなければ、ある方の階を使う
@@ -1065,11 +1083,19 @@ function inzuFloors() {
   return { s: s || w, w: w || s };
 }
 // 今見ている中身。src：列ごとの {m: 版, f: チェックを付ける階（0 なら付けられない）}。m：直せる版（2つの版が混ざっているときはなし）
-function inzuView() {
-  const vs = siteInzu(), fs = inzuFloors(), src = {};
-  let sel = vs.find(m => m.id === inzuSel);
+function verView(k) {
+  const vs = siteInzu(k), fs = inzuFloors(), src = {};
+  let sel = vs.find(m => m.id === verSel[k]);
   if (!sel && !fs.s) sel = vs.find(m => m.x.f > 1) || vs[0]; // 今の階がわからない現場
-  INZU_COLS.forEach(([c]) => { const now = inzuVer(fs[c]); src[c] = sel ? { m: sel, f: now === sel ? fs[c] : 0 } : { m: now, f: fs[c] }; });
+  INZU_COLS.forEach(([c]) => { const now = inzuVer(fs[c], k); src[c] = sel ? { m: sel, f: now === sel ? fs[c] : 0 } : { m: now, f: fs[c] }; });
+  return { vs, fs, sel, src, m: src.s.m === src.w.m ? src.s.m : null };
+}
+// 版を選ぶボタンと、「この階の版がまだない」の知らせ
+const verChips = (k, { vs, fs, sel }) => `<div class="izv" role="group" aria-label="何階の版">${fs.s ? `<button type="button" data-vk="${k}" data-iver="" aria-pressed="${!sel}">今の階</button>` : ""}${vs.map(v => `<button type="button" data-vk="${k}" data-iver="${esc(v.id)}" aria-pressed="${v === sel}">${inzuLabel(v)}</button>`).join("")}<button type="button" class="plus" data-vnew="${k}">＋ ここから変える</button></div>`;
+const verMiss = ({ fs, sel, src }) => sel ? [] : [...new Set(INZU_COLS.filter(([c]) => !src[c].m).map(([c]) => fs[c]))];
+const verMissNote = (k, miss) => miss.map(f => `<div class="note" style="margin:0">${fl(f)}の${VER_NAME[k]}はまだありません <button type="button" class="qbtn" data-vk="${k}" data-inew="${f}">＋ 作る</button></div>`).join("");
+function inzuView() {
+  const { vs, fs, sel, src, m } = verView("inzu");
   const rows = new Map();
   INZU_COLS.forEach(([c]) => src[c].m && inzuParse(src[c].m).items.forEach(it => {
     if (!it[c]) return;
@@ -1079,22 +1105,22 @@ function inzuView() {
   // 並びは残材リストの見出しと同じ順
   const known = knownItems(), key = r => { const o = (known.get(r.name) || {}).order, i = ZAN_CATS.findIndex(([, lo, hi]) => o >= lo && o < hi); return i < 0 ? [99, 0] : [i, o]; };
   const list = [...rows.values()].map(r => ({ r, k: key(r) })).sort((a, b) => (a.k[0] - b.k[0]) || (a.k[1] - b.k[1])).map(x => x.r);
-  return { vs, fs, sel, src, list, m: src.s.m === src.w.m ? src.s.m : null };
+  return { vs, fs, sel, src, list, m };
 }
 function inzuBox() {
   const on = openMemo === "inzu", { vs, fs, sel, src, list, m } = inzuView();
   const cells = list.flatMap(r => INZU_COLS.map(([c]) => r[c]).filter(Boolean)), nOn = cells.filter(x => x.on).length;
   const head = `<button type="button" class="mh" id="inzuOpen" aria-expanded="${on}"><span class="mt">🧺 員数表</span><small>${vs.length ? (nOn ? `積んだ ${nOn}/${cells.length}` : `${list.length}品目`) : "まだない"}</small><span class="chev">${on ? "▲" : "▼"}</span></button>`;
   if (!on) return `<div class="memo" style="margin-bottom:4px">${head}</div>`;
-  if (!vs.length) return `<div class="memo on" style="margin-bottom:4px">${head}<div class="mb"><div class="empty">倉庫でカゴに積むものの一覧。スラブと壁に分けて、品目の抜けを防ぎます</div><div class="acts"><button type="button" class="ok" id="inzuNew">＋ 員数表を作る</button></div></div></div>`;
+  if (!vs.length) return `<div class="memo on" style="margin-bottom:4px">${head}<div class="mb"><div class="empty">倉庫でカゴに積むものの一覧。スラブと壁に分けて、品目の抜けを防ぎます</div><div class="acts"><button type="button" class="ok" data-vnew="inzu">＋ 員数表を作る</button></div></div></div>`;
   const zans = new Map(siteZans().filter(z => z.qty > 0).map(z => [z.item, zq(z)]));
-  const miss = sel ? [] : [...new Set(INZU_COLS.filter(([c]) => !src[c].m).map(([c]) => fs[c]))];
+  const miss = verMiss({ fs, sel, src });
   const frees = [...new Set(INZU_COLS.map(([c]) => src[c].m).filter(Boolean))].map(v => ({ v, t: inzuParse(v).free })).filter(x => x.t || x.v === m);
   const cell = (r, [c, name]) => { const x = r[c]; if (!x) return `<span class="no" aria-label="${name}では使わない">－</span>`;
     return `<button type="button" class="ic" data-icol="${c}" data-iid="${esc(x.id)}" aria-pressed="${x.on}" aria-label="${esc(r.name)} ${name} ${esc(x.q)}"${src[c].f ? "" : " disabled"}>${x.on ? "✓ " : ""}${esc(x.q)}</button>`; };
   return `<div class="memo on" style="margin-bottom:4px">${head}<div class="mb">
-    <div class="izv" role="group" aria-label="何階の版">${fs.s ? `<button type="button" data-iver="" aria-pressed="${!sel}">今の階</button>` : ""}${vs.map(v => `<button type="button" data-iver="${esc(v.id)}" aria-pressed="${v === sel}">${inzuLabel(v)}</button>`).join("")}<button type="button" class="plus" id="inzuNew">＋ ここから変える</button></div>
-    ${miss.map(f => `<div class="note" style="margin:0">${fl(f)}の員数表はまだありません <button type="button" class="qbtn" data-inew="${f}">＋ 作る</button></div>`).join("")}
+    ${verChips("inzu", { vs, fs, sel })}
+    ${verMissNote("inzu", miss)}
     ${list.length ? `<ul class="iz"><li class="ih"><span></span>${INZU_COLS.map(([c, name]) => { const xs = list.map(r => r[c]).filter(Boolean);
       return `<span>${name}${src[c].f ? ` ${fl(src[c].f)}` : ""}<small>${src[c].f ? `${xs.filter(x => x.on).length}/${xs.length}` : `${xs.length}品目`}</small></span>`; }).join("")}</li>
       ${list.map(r => `<li><button type="button" class="in" data-iedit="${esc(r.name)}">${esc(r.name)}${zans.has(r.name) ? `<small>残材 ${esc(zans.get(r.name))}</small>` : ""}</button>${INZU_COLS.map(k => cell(r, k)).join("")}</li>`).join("")}</ul>` : miss.length ? "" : `<div class="empty">まだ品目がありません</div>`}
@@ -1141,23 +1167,29 @@ function inzuFreeDlg(m) {
   d.returnValue = ""; d.showModal(); setTimeout(() => $("memoB").focus(), 50);
 }
 // 版を作る。1F はまるごと別、2F から上は一個前の版をコピーするのが基本
-function inzuNewDlg(f0) {
+function inzuNewDlg(f0, k = "inzu") {
   const d = $("inzuVDlg"), floor = () => $("inzuVF").value.trim() ? parseFloor($("inzuVF").value) : 0;
-  const prev = () => { const f = floor(); return f > 1 ? inzuVer(f) : undefined; };
+  const prev = () => { const f = floor(); return f > 1 ? inzuVer(f, k) : undefined; };
   const redraw = () => { const p = prev(); $("inzuVErr").textContent = ""; $("inzuVC").disabled = !p; $("inzuVCt").textContent = p ? `${inzuLabel(p)} をコピーして直す` : "コピーできる版がありません"; $(p ? "inzuVC" : "inzuVB").checked = true; };
-  $("inzuVH").textContent = siteInzu().length ? "ここから変える" : "員数表を作る";
+  $("inzuVH").textContent = siteInzu(k).length ? `${VER_NAME[k]}：ここから変える` : `${VER_NAME[k]}を作る`;
+  $("inzuVBt").textContent = k === "inzu" ? "よく使う品目を入れておく" : "全作業リストから選ぶ"; $("inzuVEl").hidden = k !== "inzu";
   $("inzuVF").value = f0 ? (f0 >= ROOF ? "R" : String(f0)) : "";
   $("inzuVF").oninput = redraw; $("inzuVR").onclick = () => { $("inzuVF").value = "R"; redraw(); };
   $("inzuVOk").onclick = e => {
-    const f = floor(), err = !f ? "何階からかを入れてください" : siteInzu().some(m => m.x.f === f) ? `${inzuName(f)} の版はもうあります` : "";
+    const f = floor(), err = !f ? "何階からかを入れてください" : siteInzu(k).some(m => m.x.f === f) ? `${inzuName(f)} の版はもうあります` : "";
     if (err) { e.preventDefault(); $("inzuVErr").textContent = err; }
   };
   d.onclose = () => {
     if (d.returnValue !== "ok") return;
     const f = floor(), how = d.querySelector("[name=inzuFrom]:checked").value, p = prev(), id = uid();
+    if (k === "sagyo") {
+      const items = how === "copy" && p ? sagyoParse(p) : [];
+      verSel.sagyo = sagyoPick = id; openMemo = "sagyo"; // 作ったらそのまま選ぶ画面へ
+      return act({ a: "memoAdd", id, site: st.site, title: `作業リスト ${inzuName(f)}`, body: sagyoBody(items.map((x, i) => ({ ...x, id: "i" + i.toString(36) + uid().slice(-4) }))), who: "みんな", order: Date.now(), x: { k, f } });
+    }
     const from = how === "copy" && p ? inzuParse(p) : { items: how === "base" ? INZU_BASE.map(([name, s, w]) => ({ name, s, w })) : [], free: "" };
     const body = inzuBody({ items: from.items.map((x, i) => ({ ...x, id: "i" + i.toString(36) + uid().slice(-4) })), free: from.free });
-    inzuSel = id; openMemo = "inzu";
+    verSel.inzu = id; openMemo = "inzu";
     act({ a: "memoAdd", id, site: st.site, title: `員数表 ${inzuName(f)}`, body, who: "みんな", order: Date.now(), x: { k: "inzu", f } });
   };
   redraw(); d.returnValue = ""; d.showModal();
@@ -1165,10 +1197,11 @@ function inzuNewDlg(f0) {
 function inzuClick(b) {
   const ds = b.dataset, need = () => st.name ? false : (askName(), true);
   if (b.id === "inzuOpen") { openMemo = openMemo === "inzu" ? "" : "inzu"; render(); return true; }
-  if (ds.iver !== undefined) { inzuSel = ds.iver; render(); return true; }
+  if (ds.iver !== undefined) { verSel[ds.vk] = ds.iver; sagyoPick = ""; render(); return true; }
   // 最初の1つは基準階（1F の躯体をやっている間は 1F）から
-  if (b.id === "inzuNew") { if (!need()) inzuNewDlg(siteInzu().length ? 0 : inzuFloors().s === 1 ? 1 : 2); return true; }
-  if (ds.inew) { const f = Number(ds.inew); if (!need()) inzuNewDlg(f > 1 && !siteInzu().some(m => m.x.f === 2) ? 2 : f); return true; }
+  if (ds.vnew) { if (!need()) inzuNewDlg(siteInzu(ds.vnew).length ? 0 : inzuFloors().s === 1 ? 1 : 2, ds.vnew); return true; }
+  if (ds.inew) { const f = Number(ds.inew); if (!need()) inzuNewDlg(f > 1 && !siteInzu(ds.vk).some(m => m.x.f === 2) ? 2 : f, ds.vk); return true; }
+  if (sagyoClick(b, need)) return true;
   if (ds.icol) {
     if (need()) return true;
     const { src } = inzuView(), { m, f } = src[ds.icol], k = `${ds.icol}_${ds.iid}`;
@@ -1180,14 +1213,133 @@ function inzuClick(b) {
   if (!m) { toast("上で何階の版かを選ぶと直せます"); return true; }
   if (need()) return true;
   if (b.id === "inzuFree") inzuFreeDlg(m);
-  else if (b.id === "inzuDelV") { if (confirm(`員数表の「${inzuLabel(m)}」の版を消しますか？`)) { inzuSel = ""; act({ a: "memoDel", id: m.id }); } }
+  else if (b.id === "inzuDelV") { if (confirm(`員数表の「${inzuLabel(m)}」の版を消しますか？`)) { verSel.inzu = ""; act({ a: "memoDel", id: m.id }); } }
   else inzuDlg(m, ds.iedit);
+  return true;
+}
+// ===== 作業リスト（段取り支援） =====
+// この床・この壁で何を仕込むか。版・今の階のしくみは員数表と同じ。x.k = "sagyo"
+//  本文：1行目は見出し、次から「ID・作業・スラブ・壁・分け方」をタブで区切る（スラブ・壁は ○＝やる、空＝やらない）
+//  済：x の s_ID・w_ID に「何階の分が済んだか」を入れる（員数表のチェックと同じ。階が進むと外れる）。済にするのは職長だけ
+// 全作業リスト（全現場共通）＝下の SAGYO_BASE ＋ 使っている現場の作業リストに出てくる作業。
+//  終わらせた現場にしかない作業は出なくなるので、ずっと使うものは SAGYO_BASE に足す
+const SAGYO_HEAD = "作業リスト\t作業\tスラブ\t壁\t分け方", SAGYO_CATS = ["共用部", "専有部", "付帯"];
+const SAGYO_BASE = [["共用部", ["増ベル", "天井増ベル", "ボイド", "伏せ上げ", "レンソウ", "直付け照明"]],
+  ["専有部", ["幹線", "自火報", "テレビ", "インターネット", "インターホン"]],
+  ["付帯", ["ワタリ", "インサート", "コブラ"]]].flatMap(([cat, ns]) => ns.map(name => ({ name, cat })));
+const sagyoKey = n => sugNorm(n) || n; // 全角・半角などのちがいは同じ作業とみなす
+const sagyoAll = () => (st.data.memos || []).filter(m => m.x && m.x.k === "sagyo");
+const sagyoParse = m => String(m.body || "").split("\n").slice(1).map(l => l.split("\t")).filter(p => p[0] && p[1])
+  .map(p => ({ id: p[0], name: p[1], s: p[2] || "", w: p[3] || "", cat: SAGYO_CATS.includes(p[4]) ? p[4] : "付帯" }));
+const sagyoBody = items => [SAGYO_HEAD, ...items.map(x => [x.id, x.name, x.s, x.w, x.cat].join("\t"))].join("\n");
+function sagyoCatalog() {
+  const map = new Map(SAGYO_BASE.map(x => [sagyoKey(x.name), { ...x, base: true }]));
+  sagyoAll().sort((a, b) => a.at - b.at).forEach(m => sagyoParse(m).forEach(x => { const k = sagyoKey(x.name); if (!map.has(k)) map.set(k, { name: x.name, cat: x.cat }); }));
+  return map;
+}
+function sagyoView() {
+  const v = verView("sagyo"), cat = sagyoCatalog(), rows = [...cat].map(([key, x]) => ({ key, ...x }));
+  const by = new Map(rows.map(r => [r.key, r]));
+  INZU_COLS.forEach(([c]) => v.src[c].m && sagyoParse(v.src[c].m).forEach(it => {
+    if (it[c]) by.get(sagyoKey(it.name))[c] = { id: it.id, on: !!v.src[c].f && Number(v.src[c].m.x[`${c}_${it.id}`]) === v.src[c].f };
+  }));
+  return { ...v, rows };
+}
+function sagyoBox() {
+  const on = openMemo === "sagyo", v = sagyoView(), { vs, sel, src, rows, m } = v, boss = isLeader();
+  const used = rows.filter(r => r.s || r.w), off = rows.filter(r => !r.s && !r.w);
+  const cells = used.flatMap(r => [r.s, r.w].filter(Boolean)), nOn = cells.filter(x => x.on).length;
+  const head = `<button type="button" class="mh" id="sagyoOpen" aria-expanded="${on}"><span class="mt">🔨 作業リスト</span><small>${vs.length ? (nOn ? `済 ${nOn}/${cells.length}` : `${used.length}件`) : "まだない"}</small><span class="chev">${on ? "▲" : "▼"}</span></button>`;
+  if (!on) return `<div class="memo" style="margin-bottom:4px">${head}</div>`;
+  if (!vs.length) return `<div class="memo on" style="margin-bottom:4px">${head}<div class="mb"><div class="empty">この床・この壁で何を仕込むかの一覧。全作業リストから選んで作ります</div><div class="acts"><button type="button" class="ok" data-vnew="sagyo">＋ 作業リストを作る</button></div></div></div>`;
+  const pick = !!m && sagyoPick === m.id, miss = verMiss(v);
+  const cell = (r, [c, name]) => { const x = r[c];
+    if (pick) return `<button type="button" class="ic pick" data-scol="${c}" data-sw="${esc(r.key)}" aria-pressed="${!!x}" aria-label="${esc(r.name)} ${name}でやる">${x ? "✓" : "＋"}</button>`;
+    if (!x) return `<span class="no" aria-label="${name}ではやらない">－</span>`;
+    return `<button type="button" class="ic st" data-scol="${c}" data-sw="${esc(r.key)}" aria-pressed="${x.on}" aria-label="${esc(r.name)} ${name} ${x.on ? "済" : "未"}"${src[c].f ? "" : " disabled"}>${x.on ? "✓ 済" : "未"}</button>`; };
+  const show = pick ? rows : used;
+  return `<div class="memo on" style="margin-bottom:4px">${head}<div class="mb">
+    ${verChips("sagyo", v)}
+    ${verMissNote("sagyo", miss)}
+    ${pick ? `<div class="hint" style="margin:0">${inzuLabel(m)} でやる作業を、スラブと壁に分けてタップで選ぶ</div>` : ""}
+    ${show.length ? `<div><ul class="iz"><li class="ih"><span></span>${INZU_COLS.map(([c, name]) => { const xs = used.map(r => r[c]).filter(Boolean);
+      return `<span>${name}${!pick && src[c].f ? ` ${fl(src[c].f)}` : ""}<small>${!pick && src[c].f ? `済 ${xs.filter(x => x.on).length}/${xs.length}` : `${xs.length}件`}</small></span>`; }).join("")}</li></ul>
+      ${SAGYO_CATS.map(cat => { const rs = show.filter(r => r.cat === cat); return rs.length ? `<div class="zcat sgcat">${cat}</div><ul class="iz">${rs.map(r => `<li class="${r.s || r.w ? "" : "off"}">${pick && !r.base ? `<button type="button" class="in" data-sedit="${esc(r.key)}">${esc(r.name)}<small>タップで名前を直す</small></button>` : `<span class="in" style="display:flex;align-items:center">${esc(r.name)}</span>`}${INZU_COLS.map(k => cell(r, k)).join("")}</li>`).join("")}</ul>` : ""; }).join("")}</div>` : miss.length ? "" : `<div class="empty">まだ作業が選ばれていません</div>`}
+    ${!pick && m && off.length ? `<button type="button" class="sgoff" data-spick="${esc(m.id)}"><b>選んでいない作業（あったらタップして足す）</b>${off.map(r => esc(r.name)).join("・")}</button>`
+      : !pick && !m && !miss.length && off.length ? `<div class="sgoff"><b>選んでいない作業</b>${off.map(r => esc(r.name)).join("・")}</div>` : ""}
+    ${m ? `<div class="acts">${pick ? `<button type="button" class="ok" data-spick="">選び終わる</button><button type="button" id="sagyoAdd">＋ 新しい作業</button>` : `<button type="button" data-spick="${esc(m.id)}">作業を選ぶ</button>`}${sel && boss ? `<button type="button" class="del" id="sagyoDelV">この版を消す</button>` : ""}</div>` : ""}
+    <div class="hint">${pick ? `足した作業は、ほかの現場でも選べるようになります${boss ? "" : "。外すのは職長"}`
+      : `${!INZU_COLS.some(([c]) => src[c].f) ? "今の階の版ではないので、済は付けられません。" : boss ? "済んだら「未」をタップ。階が進むと「未」に戻ります。" : "済にするのは職長。"}${m ? "" : "作業を選ぶときは、上で何階の版かを選んでください"}`}</div>
+  </div></div>`;
+}
+// 作業リストの本文を直す（保存する時の一番新しい中身に手を入れる）
+function sagyoSave(id, fn) {
+  const m = st.data.memos.find(x => x.id === id); if (!m) return toast("この版はもうありません");
+  const items = fn(sagyoParse(m)), body = sagyoBody(items);
+  if (body === m.body) return;
+  if (body.length > 8000) return toast("長すぎて保存できません");
+  act({ a: "memoSet", id, body });
+}
+// 作業を足す・名前と分け方を直す。直す・消すは、全作業リストとしてそろうように、使っている現場ぜんぶの版に効かせる
+function sagyoDlg(m, key) {
+  const d = $("sagyoDlg"), it = key ? sagyoCatalog().get(key) : null; if (key && !it) return;
+  let cat = it ? it.cat : SAGYO_CATS[0];
+  $("sagyoErr").textContent = ""; $("sagyoH").textContent = it ? "作業を直す" : "新しい作業を足す";
+  $("sagyoP").textContent = it ? "ほかの現場・ほかの階の作業リストでも、同じ作業がいっしょに変わります" : "全作業リストに入って、ほかの現場でも選べるようになります";
+  $("sagyoI").value = it ? it.name : ""; $("sagyoSc").checked = $("sagyoWc").checked = false;
+  $("sagyoUse").hidden = !!it; $("sagyoDel").hidden = !(it && isLeader());
+  $("sagyoCat").innerHTML = SAGYO_CATS.map(c => `<button type="button" data-c="${c}" aria-pressed="${c === cat}">${c}</button>`).join("");
+  $("sagyoCat").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; cat = b.dataset.c; $("sagyoCat").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); };
+  const name = () => $("sagyoI").value.replace(/\s+/g, " ").trim().slice(0, 40);
+  $("sagyoOk").onclick = e => {
+    const n = name(), same = n && sagyoCatalog().get(sagyoKey(n));
+    const err = !n ? "作業の名前を入れてください" : same && sagyoKey(n) !== key ? `「${same.name}」はもうあります。一覧から選んでください`
+      : !it && !$("sagyoSc").checked && !$("sagyoWc").checked ? "スラブか壁にチェックを入れてください" : "";
+    if (err) { e.preventDefault(); $("sagyoErr").textContent = err; }
+  };
+  const hit = v => sagyoParse(v).some(x => sagyoKey(x.name) === key);
+  d.onclose = () => {
+    const n = name(), use = { s: $("sagyoSc").checked ? "○" : "", w: $("sagyoWc").checked ? "○" : "" };
+    if (d.returnValue === "del" && it) {
+      const vs = sagyoAll().filter(hit), other = [...new Set(vs.filter(v => v.id !== m.id && sagyoParse(v).some(x => sagyoKey(x.name) === key && (x.s || x.w))).map(v => `${v.site} ${inzuLabelOf(v)}`))];
+      if (other.length) return toast(`${other[0]} で使っているので消せません`);
+      if (confirm(`「${it.name}」を全作業リストから消しますか？`)) vs.forEach(v => sagyoSave(v.id, xs => xs.filter(x => sagyoKey(x.name) !== key)));
+      return;
+    }
+    if (d.returnValue !== "ok") return;
+    if (it) return sagyoAll().filter(hit).forEach(v => sagyoSave(v.id, xs => xs.map(x => sagyoKey(x.name) === key ? { ...x, name: n, cat } : x)));
+    sagyoSave(m.id, xs => [...xs, { id: uid(), name: n, cat, ...use }]);
+  };
+  d.returnValue = ""; d.showModal(); if (!it) setTimeout(() => $("sagyoI").focus(), 50);
+}
+const inzuLabelOf = v => inzuName(v.x.f); // ほかの現場の版の名前（「〜何階まで」は付けない）
+function sagyoClick(b, need) {
+  const ds = b.dataset;
+  if (b.id === "sagyoOpen") { openMemo = openMemo === "sagyo" ? "" : "sagyo"; sagyoPick = ""; render(); return true; }
+  if (ds.spick !== undefined) { if (ds.spick && need()) return true; sagyoPick = ds.spick; render(); return true; }
+  if (ds.scol === undefined && ds.sedit === undefined && !["sagyoAdd", "sagyoDelV"].includes(b.id)) return false;
+  if (need()) return true;
+  const { src, m, rows } = sagyoView(), c = ds.scol;
+  if (c) {
+    const r = rows.find(x => x.key === ds.sw); if (!r) return true;
+    if (m && sagyoPick === m.id) { // 選ぶ画面：やる／やらない
+      if (r[c] && !isLeader()) { toast("外すのは職長だけです"); return true; }
+      sagyoSave(m.id, xs => xs.some(x => sagyoKey(x.name) === r.key) ? xs.map(x => sagyoKey(x.name) === r.key ? { ...x, [c]: r[c] ? "" : "○" } : x)
+        : [...xs, { id: uid(), name: r.name, cat: r.cat, s: "", w: "", [c]: "○" }]);
+    } else if (!isLeader()) toast("済にするのは職長だけです");
+    else if (r[c] && src[c].f) act({ a: "memoSet", id: src[c].m.id, x: { [`${c}_${r[c].id}`]: r[c].on ? null : src[c].f } });
+    return true;
+  }
+  if (!m) return true;
+  if (b.id === "sagyoDelV") { if (confirm(`作業リストの「${inzuLabel(m)}」の版を消しますか？`)) { verSel.sagyo = ""; sagyoPick = ""; act({ a: "memoDel", id: m.id }); } }
+  else sagyoDlg(m, ds.sedit);
   return true;
 }
 function memoCard() {
   const ms = (st.data.memos || []).filter(m => m.site === st.site && !(m.x && m.x.k)).sort((a, b) => ((a.order || 0) - (b.order || 0)) || (a.at - b.at));
   return `<section class="card">
     <h2>🗒 現場メモ <small>${ms.length ? `${ms.length}件` : ""}</small><span class="sp"></span><button type="button" id="memoAdd">＋ メモ</button></h2>
+    ${sagyoBox()}
     ${inzuBox()}
     ${ms.length ? `<div class="memos">${ms.map(m => {
       const on = openMemo === m.id;
@@ -1387,7 +1539,7 @@ document.addEventListener("click", async e => {
   if (b.id === "addSite") return addSite();
   if (b.id === "cfgSite") return siteCfg();
   if (b.id === "bossBtn") return bossMode();
-  if (ds.site !== undefined) { st.site = ds.site; openId = ""; openMemo = ""; inzuSel = ""; sorting = false; picking = false; save(); return render(); }
+  if (ds.site !== undefined) { st.site = ds.site; openId = ""; openMemo = ""; verSel = { inzu: "", sagyo: "" }; sagyoPick = ""; sorting = false; picking = false; save(); return render(); }
   if (b.id === "zanAdd") return zanDlg(null);
   if (b.id === "zanCopy") return toast(await copy(`【残材】${st.site}\n${zanText()}`) ? "コピーしました" : "コピーできませんでした");
   const zz = (ds.zedit || ds.zqty || ds.zminus || ds.zplus) && st.data.zans.find(x => x.id === (ds.zedit || ds.zqty || ds.zminus || ds.zplus));
@@ -1504,7 +1656,7 @@ document.addEventListener("click", async e => {
 document.addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("zanbox")) { st.zanOpen = e.target.open; save(); } }, true);
 document.addEventListener("keydown", e => {
   // 品名のダイアログで Enter を押すと「やめる」になって消えてしまうので、次の欄へ（最後は保存）
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("#inzuDlg input:not([type=checkbox]),#inzuVDlg input:not([type=radio]),#needDlg input,#zanDlg input:not([type=checkbox])")) {
+  if (e.key === "Enter" && !e.isComposing && e.target.matches("#inzuDlg input:not([type=checkbox]),#inzuVDlg input:not([type=radio]),#sagyoDlg input:not([type=checkbox]),#needDlg input,#zanDlg input:not([type=checkbox])")) {
     e.preventDefault();
     const nx = SUG[e.target.id] && SUG[e.target.id].next;
     return nx ? $(nx).focus() : e.target.closest("form").querySelector("button.ok").click();
