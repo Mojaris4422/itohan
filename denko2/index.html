@@ -750,7 +750,7 @@ const Q=[
 ["oc10", "zukigo", "傍記なしのコンセント（15A 125V）の刃受けは？", "縦向きで2本ともまっすぐ", ["横向きで2本ともまっすぐ", "縦向きで片側がT形", "横向きで片側がL形"], "125Vなので縦、15Aなのでまっすぐ。", ""]
 ];
 
-const VER="1.5.2";
+const VER="1.5.3";
 const byId=Object.fromEntries(Q.map(q=>[q[0],q]));
 const KEY="denko2-drill-v1";
 const $=id=>document.getElementById(id);
@@ -766,7 +766,7 @@ const today=()=>dstr(new Date());
 const LIC={0:{name:"資格なし",need:3,bonus:0,cnt:30},2:{name:"二種",need:2,bonus:20,cnt:10},1:{name:"一種",need:1,bonus:35,cnt:10}};
 const RANKS=[[0,"見習い"],[15,"手元"],[30,"若手"],[45,"一人前候補"],[60,"職人"],[75,"ジャーニーマン"],[90,"ベテラン"],[105,"職長級"],[120,"マスター"],[135,"グランドマスター"]];
 
-// 記録：問題ごと（n=解いた回数 c=正解回数 lv=連続正解の段階 t=最後に解いた時刻 up=最後に段階が上がった日）
+// 記録：問題ごと（n=解いた回数 c=正解回数 lv=正解の段階（正解で+1、間違えると-1） t=最後に解いた時刻 up=最後に段階が上がった日 w=最後に間違えたまま）
 let st={v:2,name:"",lic:0,cnt:0,q:{},days:{},tot:{n:0,o:0},every:null,rank:null};
 try{
   const s=JSON.parse(localStorage.getItem(KEY)||"null");
@@ -802,7 +802,7 @@ function streak(){
   while(st.days[dstr(d)]){n++;d.setDate(d.getDate()-1)}
   return n;
 }
-const wrongList=()=>Q.filter(q=>{const r=rec(q[0]);return r.n>0&&r.lv===0});
+const wrongList=()=>Q.filter(q=>{const r=rec(q[0]);return r.n>0&&(r.w||r.lv===0)});
 const freshList=()=>Q.filter(q=>!rec(q[0]).n);
 
 $("name").value=st.name;
@@ -842,7 +842,7 @@ function renderHome(){
   <hr>
   <div class="big"><span class="pct">${m.pct}%</span><span class="lbl">習熟度</span></div>
   <div class="row">身についた問題 ${m.mastered}／${m.total}問</div>
-  <div class="row">${N>1?`別々の日に${N}回続けて正解すると身につく`:"1回正解すると身につく"}</div>
+  <div class="row">${N>1?`別々の日に${N}回正解すると身につく（間違えると1回分戻る）`:"1回正解すると身につく"}</div>
   ${N>1?`<div class="row">あと1回 ${m.a1}問${N>2?`・あと2回 ${m.a2}問`:""}</div>`:""}
   <div class="row">今日 ${t.n}問中${t.o}問正解 ・ 累計 ${st.tot.n}問中${st.tot.o}問正解</div>
   <div class="row">取り組んだ日数 ${days}日（${streak()}日連続）</div>`;
@@ -869,7 +869,8 @@ function pickToday(n){
   const N=need(),T=today(),weak=[],later=[],fresh=[],done=[];
   for(const q of Q){const r=rec(q[0]);
     if(!r.n)fresh.push(q);else if(r.lv>=N)done.push(q);else if(r.up===T&&r.lv>0)later.push(q);else weak.push(q)}
-  weak.sort((a,b)=>rec(a[0]).lv-rec(b[0]).lv||rec(a[0]).t-rec(b[0]).t);
+  const pr=q=>{const r=rec(q[0]);return r.w?0:r.lv}; // 間違えたままの問題を先に出す
+  weak.sort((a,b)=>pr(a)-pr(b)||rec(a[0]).t-rec(b[0]).t);
   done.sort((a,b)=>rec(a[0]).t-rec(b[0]).t);
   later.sort((a,b)=>rec(a[0]).t-rec(b[0]).t);
   const nWeak=fresh.length?Math.min(weak.length,Math.ceil(n*0.6)):weak.length;
@@ -907,8 +908,8 @@ $("qch").addEventListener("click",e=>{
   const q=cur.list[cur.i],right=b.dataset.t===q[3],T=today();
   for(const x of $("qch").querySelectorAll("button")){x.disabled=true;if(x.dataset.t===q[3])x.classList.add("ok")}
   const r=Object.assign({},rec(q[0]));r.n++;r.t=Date.now();
-  if(right){r.c++;cur.ok++;if(r.up!==T||r.lv===0){r.lv=Math.min(r.lv+1,3);r.up=T}}
-  else{r.lv=0;r.up=null;b.classList.add("ng");cur.miss.push(q)}
+  if(right){r.c++;cur.ok++;delete r.w;if(r.up!==T||r.lv===0){r.lv=Math.min(r.lv+1,3);r.up=T}}
+  else{r.lv=Math.max(0,Math.min(r.lv,need())-1);r.w=1;r.up=null;b.classList.add("ng");cur.miss.push(q)}
   st.q[q[0]]=r;
   const d=st.days[T]||(st.days[T]={n:0,o:0});d.n++;st.tot.n++;if(right){d.o++;st.tot.o++}
   cur.answered=true;
@@ -946,7 +947,7 @@ function finish(){
   $("rscore").innerHTML=`${cur.ok}<small> / ${n}問正解</small>`;
   const whole=!(cur.m in CATS)&&cur.m!=="wrong";
   $("rmsg").textContent=cur.ok===n?(cur.m==="wrong"?"全部取り返した。間違えた問題はなくなりました。":whole?"全問正解。この調子で毎日続けよう。":"全問正解。この分野はばっちり。")
-    :`間違えた問題は「間違えた問題だけ」でもう一度できます。${need()>1?`${need()}日続けて正解すると「身についた」になります。`:""}`;
+    :`間違えた問題は「間違えた問題だけ」でもう一度できます。${need()>1?`別々の日に${need()}回正解すると「身についた」になります。`:""}`;
   $("rmiss").innerHTML=cur.miss.map(q=>`<li><b>${fmt(q[2])}</b>正解：${fmt(q[3])}</li>`).join("");
   const r=report();$("rrep").textContent=r;
   $("rline").href="https://line.me/R/share?text="+encodeURIComponent(r);
