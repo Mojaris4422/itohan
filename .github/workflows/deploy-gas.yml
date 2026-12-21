@@ -1,0 +1,90 @@
+# 現場ボードの Code.gs を Apps Script にデプロイする（ボタン式）
+# GitHub の Actions タブ →「現場ボード Code.gs デプロイ」→「Run workflow」を押したときだけ動く。自動では動かない。
+# 中身は CLAUDE.md の clasp の手順と同じ。本番の中身がリポジトリのどの版とも違ったら（ブラウザで直接直した分がありそうなら）止める。
+# ログイン情報は Secrets の CLASPRC_JSON（デプロイ専用のサブアカウントの ~/.clasprc.json の中身）。
+
+name: 現場ボード Code.gs デプロイ
+
+on:
+  workflow_dispatch:
+    inputs:
+      memo:
+        description: "版のメモ（例：v2.3 員数表）"
+        required: true
+        default: "ボタンからデプロイ"
+
+concurrency:
+  group: deploy-gas
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      # genba/index.html の API_URL の /s/ と /exec のあいだ。URL は変えない
+      DEPLOY_ID: AKfycbxgfF8fAfG8EmaEdiSVc55XhQjT2vJeQfwO02RIp6LhGYijq2y-UzEZhb1ewpWhf8JxvQ
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 本番と見比べるために Code.gs の昔の版も要る
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: clasp を入れる
+        run: npm install -g @google/clasp@3
+
+      - name: ログイン情報を置く
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then echo "Secrets に CLASPRC_JSON がありません"; exit 1; fi
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          chmod 600 ~/.clasprc.json
+
+      - name: 本番の今の中身を確かめる（直接直した分があれば止める）
+        run: |
+          SCRIPT_ID=$(node -e 'console.log(require("./genba/gas/.clasp.json").scriptId)')
+          mkdir /tmp/honban && cd /tmp/honban
+          clasp clone-script "$SCRIPT_ID"
+          ls -la
+          F=$(ls Code.* | head -1)
+          cd "$GITHUB_WORKSPACE"
+          for c in $(git log --format=%H -- genba/gas/Code.gs); do
+            if git show "$c:genba/gas/Code.gs" | cmp -s - "/tmp/honban/$F"; then
+              echo "本番はリポジトリの $c の版と同じ。続けます"
+              exit 0
+            fi
+          done
+          echo "本番の Code.gs がリポジトリのどの版とも違います。ブラウザで直接直した分が消えるので止めました"
+          echo "家のPCで本番の中身を確かめてから、リポジトリに取り込んでください"
+          exit 1
+
+      - name: 送るファイルを確かめる
+        working-directory: genba/gas
+        run: clasp show-file-status
+
+      - name: clasp push（まだ公開中の版は変わらない）
+        working-directory: genba/gas
+        run: clasp push --force
+
+      - name: 今のウェブアプリを新しい版にする（URL はそのまま）
+        working-directory: genba/gas
+        env:
+          MEMO: ${{ github.event.inputs.memo }}
+        run: clasp update-deployment "$DEPLOY_ID" -d "$MEMO"
+
+      - name: 結果を見る
+        working-directory: genba/gas
+        run: |
+          clasp list-deployments
+          echo "---- API_URL の返事（{\"ok\":false,\"err\":\"pass\"} なら動いている）"
+          curl -sL "https://script.google.com/macros/s/$DEPLOY_ID/exec"; echo
+
+      - name: ログイン情報を消す
+        if: always()
+        run: rm -f ~/.clasprc.json

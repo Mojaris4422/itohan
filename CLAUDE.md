@@ -46,6 +46,10 @@ GitHub Pages で公開している：https://mojaris4422.github.io/itohan/
 
 元に戻すとき：`clasp update-deployment <デプロイID> -V <前の版の番号>`
 
+### 出先からデプロイする（ボタン式）
+
+`.github/workflows/deploy-gas.yml`。GitHub の Actions タブ →「現場ボード Code.gs デプロイ」→「Run workflow」を押したときだけ動く（自動では動かない）。中身は上の手順と同じで、本番の Code.gs がリポジトリのどの版とも違ったら止まる。ログイン情報は Secrets の `CLASPRC_JSON`（デプロイ専用のサブの Google アカウントのもの。メインの鍵は預けない）。
+
 ## コミット
 
 - メッセージは日本語で、何を直したかが1行でわかるように（例：「現場ボード v2.1：〜」）

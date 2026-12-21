@@ -45,6 +45,7 @@
   - 自動デプロイにはしない。GitHub Actions の `workflow_dispatch`（Run workflow ボタン）で、たかちゃんが押したときだけ動く形。今の「デプロイしていい？」の決まりはそのまま
   - 中身は CLAUDE.md の clasp の手順と同じ：本番の今の中身が前に上げた Code.gs と同じか確かめて、違ったら止める → `clasp push` → `clasp update-deployment <デプロイID>`（`create-deployment` は使わない）
   - clasp のログイン情報は、専用のサブの Google アカウントのものを Secrets に入れる（Apps Script をサブアカウントに編集者で共有）。メインのアカウントの鍵は預けない
+  - 2026-12-21：ワークフロー（`.github/workflows/deploy-gas.yml`）はくろたんが書いて上げた。残りは下の準備と、初回の動作確認
   - たかちゃんが自分でやること：GitHub の2段階認証、サブアカウントの用意と共有、Secrets への登録（画面操作が多いので全部家のPCでやる。Claude Code が順番に付き合う）
 
 ## そのうち
