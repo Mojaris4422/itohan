@@ -60,8 +60,11 @@ h1 small{display:block;font-size:12.5px;font-weight:500;opacity:.9;margin-top:4p
 .hint{font-size:12px;color:var(--sub);margin-top:6px}
 
 /* 足す欄：優先度・くり返しは入力欄の中の小さいオプション、＋が操作 */
-.addrow{display:flex;gap:6px;margin-bottom:8px}
-.inbox{flex:1;display:flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 4px 0 0}
+.addrow{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.addday{flex-basis:100%;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--sub)}
+.addday button{border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:999px;min-height:40px;min-width:72px;padding:0 14px;font-size:14px;font-weight:700}
+.addday button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.inbox{flex:1;min-width:0;display:flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 4px 0 0}
 .inbox input{flex:1;border:0;background:none;padding:6px 10px;min-height:44px;font-size:16px;outline:none}
 .inbox:focus-within{outline:3px solid var(--g);outline-offset:1px}
 .addrow .urg{flex:none;border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:999px;min-height:32px;padding:0 9px;font-size:12.5px;font-weight:700;white-space:nowrap}
@@ -450,20 +453,35 @@ if (!st.data.needs) st.data.needs = [];
 delete st.picks; // 前の形（スマホの中だけ）の名残
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const dayAfter = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
-function pickGet() {
-  const x = siteX().today;
-  return x && Array.isArray(x.ids) && x.d ? x : { ids: [], d: new Date().getHours() >= 15 ? dayAfter(1) : dayAfter(0) };
+// 今日の分と明日の分を別々に持てるように、いちばん早い日を today、それより後の日を next（配列）に入れる
+const defDay = () => dayAfter(new Date().getHours() >= 15 ? 1 : 0); // 15時すぎなら明日
+function dayLists() {
+  const x = siteX(), out = [];
+  [x.today, ...(Array.isArray(x.next) ? x.next : [])].forEach(l => {
+    if (!l || !l.d || !Array.isArray(l.ids)) return;
+    const o = out.find(y => y.d === l.d);
+    if (o) o.ids = [...new Set([...o.ids, ...l.ids])]; else out.push({ d: l.d, ids: [...l.ids] });
+  });
+  return out.sort((a, b) => a.d < b.d ? -1 : 1);
 }
-const pickPut = pk => act({ a: "siteSet", site: st.site, x: { today: pk } });
+// 済になったものなど、もう残っていないIDと、空になった日はここで落とす
+function putLists(ls) {
+  const live = new Set(siteTodos().open.map(t => t.id));
+  const L = ls.map(l => ({ d: l.d, ids: l.ids.filter(id => live.has(id)) })).filter(l => l.ids.length).sort((a, b) => a.d < b.d ? -1 : 1);
+  act({ a: "siteSet", site: st.site, x: { today: L[0] || { d: "", ids: [] }, next: L.length > 1 ? L.slice(1) : null } });
+}
+const idsOf = d => (dayLists().find(l => l.d === d) || { ids: [] }).ids;
+// ids を d の日の分にする（ほかの日に入っていたら、そっちからは外す）
+const pickPut = (d, ids) => putLists([...dayLists().filter(l => l.d !== d).map(l => ({ d: l.d, ids: l.ids.filter(x => !ids.includes(x)) })), { d, ids }]);
 // 「今日」「明日」、それ以外は「12/15」
 const dayWord = d => d === dayAfter(0) ? "今日" : d === dayAfter(1) ? "明日" : `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
-const pickList = () => { const pk = pickGet(), { todo, reps } = siteTodos(); return [...todo, ...reps].filter(t => pk.ids.includes(t.id)); };
+const pickList = d => { const ids = idsOf(d), { todo, reps } = siteTodos(); return [...todo, ...reps].filter(t => ids.includes(t.id)); };
 function pickText() {
-  const pk = pickGet(), d = new Date(pk.d + "T00:00");
-  const w = dayWord(pk.d);
+  const d = new Date(pickDay + "T00:00");
+  const w = dayWord(pickDay);
   const head = `【${d.getMonth() + 1}/${d.getDate()}（${"日月火水木金土"[d.getDay()]}） ${st.site} ${w.includes("/") ? "" : w}やること】`;
   // 順番に作業すると思われないよう、番号ではなく「・」。優先度がついたものだけ頭に【最優先】【優先】
-  return [head, ...pickList().map(t => `・${priOf(t) ? `【${priOf(t)}】` : ""}${label(t)}`), "", "現場ボードにも出ています"].join("\n");
+  return [head, ...pickList(pickDay).map(t => `・${priOf(t) ? `【${priOf(t)}】` : ""}${label(t)}`), "", "現場ボードにも出ています"].join("\n");
 }
 // 優先度：最優先・優先・なし。リストは段ごと（最優先→優先→なし）、段の中は並びの順
 const PRI = ["最優先", "優先"];
@@ -473,7 +491,7 @@ const priRank = t => { const i = PRI.indexOf(priOf(t)); return i < 0 ? PRI.lengt
 // ===== 画面の状態 =====
 let verSel = { inzu: "", sagyo: "" }; // 員数表・作業リストで見ている版（空なら「今の階」）
 let sagyoPick = ""; // 作業を選んでいる版（空なら選んでいない）
-let openId = "", openMemo = "", sorting = false, picking = false, newPri = "", newRep = "", busy = false;
+let openId = "", openMemo = "", sorting = false, picking = false, newPri = "", newRep = "", newDay = "", pickDay = "", busy = false;
 // 屋上（R階）は 100 として持つ。表示は「RF」。入力は「R」でも数字でもOK
 const ROOF = 100;
 const fl = f => (f >= ROOF ? "R" : String(f || 1)) + "F";
@@ -843,7 +861,7 @@ function todoLi(t) {
       <div class="meta">足した：${esc(t.by)} ${md(t.at)}${t.sBy ? `　状態：${esc(t.sBy)} ${md(t.sAt)}` : ""}</div>
     </div>`;
   }
-  const picked = picking && pickGet().ids.includes(t.id);
+  const picked = picking && idsOf(pickDay).includes(t.id);
   const pr = t.state === "済" ? "" : priOf(t);
   const pc = pr === "最優先" ? " p1" : pr ? " p2" : "";
   const pm = !pr ? "" : pr === "最優先" ? "最" : "優";
@@ -1407,10 +1425,9 @@ function render() {
   const hasTmpl = st.data.todos.some(t => t.site === st.site && t.rep);
   const nNeed = boss ? tmplNeed().length : 0;
   const showPick = !picking && !sorting;
-  const pk = pickGet(), todayList = showPick ? pickList() : [];
-  const inPick = t => showPick && pk.ids.includes(t.id);
+  const days = showPick ? dayLists().map(l => ({ d: l.d, w: dayWord(l.d), list: pickList(l.d) })).filter(l => l.list.length) : [];
+  const inPick = t => days.some(l => l.list.includes(t));
   const todoV = todo.filter(t => !inPick(t)), kutaiV = kutai.filter(t => !inPick(t));
-  const pw = dayWord(pk.d);
 
   $("main").innerHTML = `
   <section class="card">
@@ -1418,7 +1435,7 @@ function render() {
       ${boss && !sorting && open.length ? `<button type="button" id="pickBtn" aria-pressed="${picking}">${picking ? "選び終わる" : "📌 今日の分"}</button>` : ""}
       ${boss && !picking && todo.length > 1 ? `<button type="button" id="sortBtn" aria-pressed="${sorting}">${sorting ? "並べ替え完了" : "並べ替え"}</button>` : ""}</h2>
     ${picking ? `<div class="pickbar">
-        <span class="seg">${[0, 1].map(n => `<button type="button" data-pday="${dayAfter(n)}" aria-pressed="${pickGet().d === dayAfter(n)}">${n ? "明日" : "今日"}</button>`).join("")}</span>
+        <span class="seg">${[0, 1].map(n => `<button type="button" data-pday="${dayAfter(n)}" aria-pressed="${pickDay === dayAfter(n)}">${n ? "明日" : "今日"}</button>`).join("")}</span>
         <span class="hint" style="margin:0">やるものをタップで選ぶ</span>
       </div>` : sorting ? `<div class="hint" style="margin:-2px 0 8px">右の ≡ を押さえたまま上下に動かして、「並べ替え完了」</div>` : `
     <form class="addrow" id="addForm">
@@ -1428,14 +1445,15 @@ function render() {
         ${boss ? `<button type="button" class="urg rp" id="rp" aria-pressed="${!!newRep}" aria-label="くり返し">${REP_LABEL[newRep]}</button>` : ""}
       </div>
       <button class="go" type="submit" aria-label="足す">＋</button>
+      ${boss ? `<div class="addday">📌 すぐやるなら${[0, 1].map(n => `<button type="button" data-nday="${n}" aria-pressed="${newDay === dayAfter(n)}">${n ? "明日" : "今日"}</button>`).join("")}</div>` : ""}
     </form>`}
-    ${todayList.length ? `<div class="today${pw === "今日" ? "" : " later"}"><div class="th">📌 ${pw.includes("/") ? `${pw}に` : pw}やること<small>${todayList.length}件${pw.includes("/") ? "・前の分" : ""}</small>${pw.includes("/") && isLeader() && !picking ? `<button type="button" class="tclr" id="pickOld">📌 外す</button>` : ""}</div><ul class="todos">${todayList.map(todoLi).join("")}</ul></div>` : ""}
-    ${todoV.length ? `${todayList.length ? `<div class="kh" style="margin-top:12px">ほかのやること</div>` : ""}<ul class="todos" id="openList">${todoV.map(todoLi).join("")}</ul>` : todayList.length ? "" : `<div class="empty">この現場のやることはありません</div>`}
+    ${days.map(({ d, w, list }) => { const old = w.includes("/"); return `<div class="today${w === "今日" ? "" : " later"}"><div class="th">📌 ${old ? `${w}に` : w}やること<small>${list.length}件${old ? "・前の分" : ""}</small>${old && boss ? `<button type="button" class="tclr" data-pold="${d}">📌 外す</button>` : ""}</div><ul class="todos">${list.map(todoLi).join("")}</ul></div>`; }).join("")}
+    ${todoV.length ? `${days.length ? `<div class="kh" style="margin-top:12px">ほかのやること</div>` : ""}<ul class="todos" id="openList">${todoV.map(todoLi).join("")}</ul>` : days.length ? "" : `<div class="empty">この現場のやることはありません</div>`}
     ${kutaiV.length && !sorting ? (() => { const fA = kutaiV.filter(isBody), fB = kutaiV.filter(t => !isBody(t)), top = topFloor();
       return `<div class="kutai"><div class="kh">🔁 くり返し作業${top ? `<small style="font-weight:500">（${top}階建て）</small>` : ""}</div>
         ${fA.length ? `${fB.length ? `<div class="kh2">躯体の配管</div>` : ""}<ul class="todos">${fA.map(todoLi).join("")}</ul>` : ""}
         ${fB.length ? `${fA.length ? `<div class="kh2">躯体の日のほかの作業</div>` : ""}<ul class="todos">${fB.map(todoLi).join("")}</ul>` : ""}</div>`; })() : ""}
-    ${picking ? (() => { const n = pickList().length; return `<div class="pickgo">
+    ${picking ? (() => { const n = pickList(pickDay).length; return `<div class="pickgo">
         <button type="button" class="ok" id="pickCopy"${n ? "" : " disabled"}>LINE用にコピー（${n}件）</button>
         <button type="button" id="pickClear"${n ? "" : " disabled"}>選び直す</button>
       </div>`; })() : ""}
@@ -1566,21 +1584,30 @@ document.addEventListener("click", async e => {
   }
   if (b.id === "pickBtn") {
     picking = !picking; openId = "";
-    // 前の日の分が残ったまま選び始めたら、日付だけ今日（15時すぎなら明日）にする。残っているものはそのまま引き継ぐ
-    const pk = pickGet();
-    if (picking && pk.d < dayAfter(0)) return pickPut({ d: new Date().getHours() >= 15 ? dayAfter(1) : dayAfter(0), ids: pk.ids });
+    if (!picking) return render();
+    // 前の日の分が残ったまま選び始めたら、今日（15時すぎなら明日）の分に引き継ぐ
+    const ls = dayLists().filter(l => pickList(l.d).length), old = ls.filter(l => l.d < dayAfter(0));
+    pickDay = old.length || !ls.length ? defDay() : ls[0].d;
+    if (old.length) return pickPut(pickDay, [...new Set([...idsOf(pickDay), ...old.flatMap(l => l.ids)])]);
     return render();
   }
-  if (ds.pday) { const pk = pickGet(); if (pk.d !== ds.pday) pickPut({ d: ds.pday, ids: pk.ids }); return; }
-  if (b.id === "pickClear") return pickPut({ d: pickGet().d, ids: [] });
+  if (ds.nday !== undefined) { // 足すときに、そのまま今日・明日の分に入れる（もう一度押すと外れる）
+    const d = dayAfter(+ds.nday); newDay = newDay === d ? "" : d;
+    return document.querySelectorAll("[data-nday]").forEach(x => x.setAttribute("aria-pressed", newDay === dayAfter(+x.dataset.nday)));
+  }
+  if (ds.pday) {
+    if (pickDay === ds.pday) return;
+    // 行き先の日がまだ空なら、選んである分をまるごとその日に移す。もう入っていれば、その日の分を見るだけ
+    const from = pickDay, ids = pickList(from).map(t => t.id); pickDay = ds.pday;
+    return ids.length && !pickList(pickDay).length ? pickPut(pickDay, ids) : render();
+  }
+  if (b.id === "pickClear") return pickPut(pickDay, []);
   // 前の日の📌を外す（やること自体は消えない。ボードの上の枠から外すだけ）
-  if (b.id === "pickOld") { if (!confirm("前の日の📌を外しますか？\nやること自体は消えずに、下のリストに戻ります")) return; return pickPut({ d: "", ids: [] }); }
+  if (ds.pold) { if (!confirm("前の日の📌を外しますか？\nやること自体は消えずに、下のリストに戻ります")) return; return pickPut(ds.pold, []); }
   if (b.id === "pickCopy") return toast(await copy(pickText()) ? "コピーしました。LINEに貼ってください" : "コピーできませんでした");
   if (ds.pick !== undefined && tid) {
-    const pk = pickGet(); const ids = pk.ids.includes(tid) ? pk.ids.filter(x => x !== tid) : [...pk.ids, tid];
-    // 済になったものなど、もう残っていないIDはここで落とす
-    const live = new Set(siteTodos().open.map(t => t.id));
-    return pickPut({ d: pk.d, ids: ids.filter(x => live.has(x)) });
+    const ids = idsOf(pickDay);
+    return pickPut(pickDay, ids.includes(tid) ? ids.filter(x => x !== tid) : [...ids, tid]);
   }
   if (b.id === "sortBtn") {
     if (sorting) { const ids = [...$("openList").children].map(x => x.dataset.id); sorting = false; return act({ a: "order", site: st.site, ids }); }
@@ -1675,9 +1702,10 @@ document.addEventListener("submit", async e => {
     if (f === null) return;
     floor = parseFloor(f);
   }
-  const pri = newPri; newPri = ""; newRep = "";
+  const pri = newPri, day = isLeader() ? newDay : "", id = uid(); newPri = ""; newRep = ""; newDay = "";
   // 優先つきはその段の一番上、なしは一番下に入る（くり返しは別の欄なので一番下）
-  act({ a: "add", id: uid(), site: st.site, text: v, order: pri && !rep ? tierTop(pri) : nextOrder(), pri, ...(rep ? { rep, floor } : {}) });
+  act({ a: "add", id, site: st.site, text: v, order: pri && !rep ? tierTop(pri) : nextOrder(), pri, ...(rep ? { rep, floor } : {}) });
+  if (day) { pickPut(day, [...idsOf(day), id]); toast(`${dayWord(day)}の分に入れました`); }
   setTimeout(() => $("newTodo") && $("newTodo").focus(), 0);
 });
 document.addEventListener("input", e => {
