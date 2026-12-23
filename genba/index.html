@@ -213,6 +213,8 @@ dialog .fl input{width:90px!important;text-align:center}
 .nn small{display:block;font-size:12px;color:var(--sub)}
 .nn .raw{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:var(--warn);background:var(--warn2);border-radius:5px;padding:0 5px}
 .nnext{flex:none;border:1px solid var(--g);background:var(--card);color:var(--g);border-radius:10px;min-height:42px;padding:0 12px;font-weight:700;font-size:14px}
+.tnote{display:block;width:100%;text-align:left;border:0;font-size:14.5px;line-height:1.5;background:var(--bg);border-radius:8px;padding:8px 10px;margin-top:8px;min-height:40px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tnmk{flex:none;font-size:13px}
 .tneeds{font-size:13.5px;background:var(--warn2);color:var(--warn);border-radius:8px;padding:6px 10px}
 .lbl2{font-size:12px;color:var(--sub);font-weight:700;margin:12px 0 4px}
 #needSt button{min-height:42px}
@@ -553,6 +555,7 @@ function applyLocal(op) {
     if (op.order !== undefined) t.order = op.order;
     if (op.rep !== undefined) { t.rep = op.rep; if (op.rep !== "階") t.floor = 0; }
     if (op.floor !== undefined && t.rep === "階") t.floor = op.floor;
+    if (op.x) t.x = mixX(t.x, op.x);
   }
   if (op.a === "siteSet") { d.siteX = d.siteX || {}; d.siteX[op.site] = Object.assign({}, d.siteX[op.site], op.x); }
   if (op.a === "memoAdd") d.memos.push({ id: op.id, site: op.site, title: op.title, body: op.body || "", who: op.who === "職長" ? "職長" : "みんな", order: op.order, by: op.name, at: now, eBy: "", eAt: 0, x: mixX({}, op.x) });
@@ -837,8 +840,11 @@ function drawSync() {
   dot.className = "dot"; txt.textContent = st.sync.at ? `${hhmm(new Date(st.sync.at))} 更新` : "";
 }
 
+// やることの一言メモ（その他の note）。たたんだ行には 📝 だけ、開くと全文
+const noteOf = t => String((t.x || {}).note || "");
 function todoLi(t) {
   const boss = isLeader();
+  const memo = noteOf(t);
   const badge = t.rep === "階" ? `<span class="rb">🔁 ${fl(t.floor)}</span>`
     : t.rep ? `<span class="rb">🔁 ${t.count ? `${t.count}回・${md(t.last)}` : "まだ"}</span>` : "";
   const end = sorting && t.state !== "済" ? `<span class="handle" data-handle aria-label="ドラッグで並べ替え">≡</span>` : "";
@@ -846,6 +852,7 @@ function todoLi(t) {
   if (openId === t.id && !sorting) {
     const nextF = t.rep === "階" ? (t.floor >= ROOF ? "（RFで終わり）" : `（次は${fl(nextFloor(t))}）`) : t.rep ? "（回数＋1）" : "";
     panel = `<div class="panel">
+      ${memo ? `<button type="button" class="tnote" data-tnote aria-label="メモを直す">📝 ${esc(memo)}</button>` : ""}
       ${t.state === "済" ? "" : `<div class="lbl">状態</div><div class="sts">${STATES.map(([s, l]) =>
         `<button type="button" data-st2="${s}" aria-pressed="${t.state === s}">${s === "確認待ち" ? "終わった" : s}</button>`).join("")}</div>`}
       ${t.state === "材料待ち" || needsOf(t).length ? `<div class="tneeds">🧰 足りない：${needsOf(t).map(n => esc(`${needLine(n)}（${n.state}）`)).join("、") || "まだ書いてない"}
@@ -855,6 +862,7 @@ function todoLi(t) {
         ${boss && t.state === "済" ? `<button type="button" data-st2="未">未にもどす</button>` : ""}
         ${t.rep ? "" : `<span class="prig">${[...PRI, ""].map(p => `<button type="button" data-pri="${p}" aria-pressed="${priOf(t) === p}" class="${p === "最優先" ? "p1" : p === "優先" ? "p2" : ""}">${p || "なし"}</button>`).join("")}</span>`}
         <button type="button" data-edit>直す</button>
+        ${memo ? "" : `<button type="button" data-tnote>📝 メモ</button>`}
         ${boss && t.rep === "階" ? `<button type="button" data-floor>階を直す</button>` : ""}
         ${boss ? `<button type="button" class="del" data-del>消す</button>` : ""}
       </div>
@@ -870,7 +878,7 @@ function todoLi(t) {
       ${picking ? `<span class="pk${picked ? " on" : ""}">${picked ? "✓" : ""}</span>` : ""}
       ${picking && !STATE_LABEL[t.state] ? "" : `<span class="mk">${STATE_LABEL[t.state] || ""}</span>`}
       ${pm ? `<span class="urgmk">${pm}</span>` : ""}
-      <span class="t">${esc(t.text)}</span>${badge}${end}
+      <span class="t">${esc(t.text)}</span>${memo ? `<span class="tnmk" role="img" aria-label="メモあり">📝</span>` : ""}${badge}${end}
     </div>${picking ? "" : panel}</li>`;
 }
 
@@ -1645,6 +1653,12 @@ document.addEventListener("click", async e => {
       if (v !== null && f && f !== t.floor) { openId = ""; return act({ a: "set", id: t.id, floor: f }); }
       return;
     }
+    if (ds.tnote !== undefined) {
+      if (!st.name) return askName();
+      const v = await ask("一言メモ", `「${label(t)}」のメモ。空にすると消えます`, noteOf(t), "例：脚立は6尺がいる");
+      if (v !== null && v !== noteOf(t)) act({ a: "set", id: t.id, x: { note: v.slice(0, 200) } }); // 開いたままにして、書いたメモが見えるように
+      return;
+    }
     if (ds.edit !== undefined) {
       const v = await ask("やることを直す", t.rep === "階" ? "階は済にすると自動で上がります" : "", t.text, "");
       if (v && v !== t.text) { openId = ""; return act({ a: "set", id: t.id, text: v.slice(0, 120) }); }
@@ -1683,8 +1697,8 @@ document.addEventListener("click", async e => {
 // 残材の開け閉めはスマホに覚えておく
 document.addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("zanbox")) { st.zanOpen = e.target.open; save(); } }, true);
 document.addEventListener("keydown", e => {
-  // 品名のダイアログで Enter を押すと「やめる」になって消えてしまうので、次の欄へ（最後は保存）
-  if (e.key === "Enter" && !e.isComposing && e.target.matches("#inzuDlg input:not([type=checkbox]),#inzuVDlg input:not([type=radio]),#sagyoDlg input:not([type=checkbox]),#needDlg input,#zanDlg input:not([type=checkbox])")) {
+  // ダイアログで Enter を押すと「やめる」になって消えてしまうので、次の欄へ（最後は保存）
+  if (e.key === "Enter" && !e.isComposing && e.target.matches("#dlgI,#inzuDlg input:not([type=checkbox]),#inzuVDlg input:not([type=radio]),#sagyoDlg input:not([type=checkbox]),#needDlg input,#zanDlg input:not([type=checkbox])")) {
     e.preventDefault();
     const nx = SUG[e.target.id] && SUG[e.target.id].next;
     return nx ? $(nx).focus() : e.target.closest("form").querySelector("button.ok").click();
