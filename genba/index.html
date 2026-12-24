@@ -378,6 +378,7 @@ footer button{border:0;background:none;color:var(--sub);text-decoration:underlin
   <datalist id="zanUnits"><option value="巻"><option value="個"><option value="本"><option value="箱"><option value="枚"><option value="m"></datalist>
   <label class="chk"><input type="checkbox" id="zanA"> 約（だいたいの数）</label>
   <p style="margin-top:8px">数はマモノで。ハンパはマモノに換算して入れてください</p>
+  <p id="zanVoid" hidden style="margin-top:4px"><b>ボイドは長さ（2m・4m）を選んで、その長さの本数で。</b>ハンパはその長さに換算（4mの半分なら0.5本）</p>
   <div class="btns"><button value="cancel" type="submit">やめる</button><button class="del" value="del" type="submit" id="zanDel">消す</button><button class="ok" value="ok" type="submit">保存</button></div>
 </form></dialog>
 
@@ -903,7 +904,11 @@ const ITEMS = [
   ["送りエンド16", 1210, "個", "おくりえんど"], ["プラスエンド16", 1220, "個"], ["プラスエンド22", 1230, "個"], ["カップエンド16", 1240, "個"],
   ["インサート", 1310, "個"], ["コブラ", 1320, "個"], ["4×4ボックス", 1410, "個", "よんよん"], ["セーリス", 1420, "個"], ["弁当箱", 1430, "個", "べんとうばこ"],
   ["小判塗りしろ", 1510, "個", "こばんぬりしろ"], ["丸塗りしろ", 1520, "個", "まるぬりしろ"], ["仮設照明", 1610, "個", "かせつしょうめい"],
-  ["ボイドφ75（4m）", 1710, "本"], ["ボイドφ100（6m）", 1720, "本"], ["ボイドφ100（2m）", 1720, "本"], ["木板（500角）", 1810, "枚", "きいた もくばん"],
+  
+  // ボイドは長さ（2m・4m。φ100は6mも）を選んで、その長さの本数で入れる
+  ["ボイドφ50（2m）", 1705, "本"], ["ボイドφ50（4m）", 1705, "本"], ["ボイドφ75（2m）", 1710, "本"], ["ボイドφ75（4m）", 1710, "本"],
+  ["ボイドφ100（2m）", 1720, "本"], ["ボイドφ100（4m）", 1720, "本"], ["ボイドφ100（6m）", 1720, "本"],
+  ["木板（500角）", 1810, "枚", "きいた もくばん"],
   ["調整バー", 1820, "本", "ちょうせいばー"], ["スライドボックス1ヶ用", 1830, "個", "すらいど こばん"], ["スライドボックス2ヶ用", 1840, "個", "すらいど こばん"],
   ["スライドボックス3ヶ用", 1850, "個", "すらいど こばん"], ["耐火パテ", 2110, "個", "たいかぱて プラシール"],
 ];
@@ -989,6 +994,9 @@ function zanDlg(z, focusQty) {
   $("zanH").textContent = z ? "残材を直す" : "残材の品目を足す";
   $("zanI").value = z ? z.item : ""; $("zanQ").value = z ? z.qty : ""; $("zanU").value = z ? z.unit : "";
   $("zanA").checked = !!z && z.approx; $("zanDel").hidden = !z;
+  // ボイドのときだけ、長さを選ぶ・その長さで数える の説明を出す
+  const voidHint = () => { $("zanVoid").hidden = !/ボイド|ぼいど/.test($("zanI").value); };
+  $("zanI").oninput = voidHint; voidHint();
   d.onclose = () => {
     const v = d.returnValue;
     if (v !== "ok" && v !== "del") return;
