@@ -453,7 +453,7 @@ const fromServer = o => ({ sites: o.sites || [], todos: o.todos || [], reports: 
 if (!st.data.memos) st.data.memos = [];
 if (!st.data.zans) st.data.zans = [];
 if (!st.data.needs) st.data.needs = [];
-// 今日やることのピックアップ。職長が選んで、ボードの一番上に「今日やること」として出す（LINEは告知用）
+// 今日やることのピックアップ。職長が選んで、ボードの一番上に「今日やること」として出す
 // 現場リストの「その他」（today: {d: 日付, ids}）に置いて班のみんなに出す
 delete st.picks; // 前の形（スマホの中だけ）の名残
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -481,13 +481,6 @@ const pickPut = (d, ids) => putLists([...dayLists().filter(l => l.d !== d).map(l
 // 「今日」「明日」、それ以外は「12/15」
 const dayWord = d => d === dayAfter(0) ? "今日" : d === dayAfter(1) ? "明日" : `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
 const pickList = d => { const ids = idsOf(d), { todo, reps } = siteTodos(); return [...todo, ...reps].filter(t => ids.includes(t.id)); };
-function pickText() {
-  const d = new Date(pickDay + "T00:00");
-  const w = dayWord(pickDay);
-  const head = `【${d.getMonth() + 1}/${d.getDate()}（${"日月火水木金土"[d.getDay()]}） ${st.site} ${w.includes("/") ? "" : w}やること】`;
-  // 順番に作業すると思われないよう、番号ではなく「・」。優先度がついたものだけ頭に【最優先】【優先】
-  return [head, ...pickList(pickDay).map(t => `・${priOf(t) ? `【${priOf(t)}】` : ""}${label(t)}`), "", "現場ボードにも出ています"].join("\n");
-}
 // 優先度：最優先・優先・なし。リストは段ごと（最優先→優先→なし）、段の中は並びの順
 const PRI = ["最優先", "優先"];
 const priOf = t => t.pri === "急ぎ" ? "優先" : (t.pri || "");
@@ -1470,7 +1463,7 @@ function render() {
         ${fA.length ? `${fB.length ? `<div class="kh2">躯体の配管</div>` : ""}<ul class="todos">${fA.map(todoLi).join("")}</ul>` : ""}
         ${fB.length ? `${fA.length ? `<div class="kh2">躯体の日のほかの作業</div>` : ""}<ul class="todos">${fB.map(todoLi).join("")}</ul>` : ""}</div>`; })() : ""}
     ${picking ? (() => { const n = pickList(pickDay).length; return `<div class="pickgo">
-        <button type="button" class="ok" id="pickCopy"${n ? "" : " disabled"}>LINE用にコピー（${n}件）</button>
+        <button type="button" class="ok" id="pickEnd">選び終わる（${n}件）</button>
         <button type="button" id="pickClear"${n ? "" : " disabled"}>選び直す</button>
       </div>`; })() : ""}
     ${!sorting && !picking && nNeed ? `<button type="button" class="tmplbtn" id="tmplBtn">${hasTmpl ? `＋ くり返し作業を足す・直す（${nNeed}件）` : "＋ 躯体のくり返し作業を入れる"}</button>` : ""}
@@ -1598,6 +1591,7 @@ document.addEventListener("click", async e => {
     newPri = newPri === "" ? "優先" : newPri === "優先" ? "最優先" : "";
     b.textContent = priBtn(); b.classList.toggle("p2", newPri === "優先"); return b.setAttribute("aria-pressed", !!newPri);
   }
+  if (b.id === "pickEnd") { picking = false; openId = ""; render(); return window.scrollTo({ top: 0, behavior: "smooth" }); } // 下で選び終えたら、上の枠が見えるところへ
   if (b.id === "pickBtn") {
     picking = !picking; openId = "";
     if (!picking) return render();
@@ -1621,7 +1615,6 @@ document.addEventListener("click", async e => {
   if (b.id === "pickClear") return pickPut(pickDay, []);
   // 前の日の📌を外す（やること自体は消えない。ボードの上の枠から外すだけ）
   if (ds.pold) { if (!confirm("前の日の📌を外しますか？\nやること自体は消えずに、下のリストに戻ります")) return; return pickPut(ds.pold, []); }
-  if (b.id === "pickCopy") return toast(await copy(pickText()) ? "コピーしました。LINEに貼ってください" : "コピーできませんでした");
   if (ds.pick !== undefined && tid) {
     const ids = idsOf(pickDay);
     return pickPut(pickDay, ids.includes(tid) ? ids.filter(x => x !== tid) : [...ids, tid]);
