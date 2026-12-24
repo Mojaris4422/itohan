@@ -67,7 +67,7 @@ GitHub Pages で公開している：https://mojaris4422.github.io/itohan/
 3. `clasp -A ~/.clasprc-sub.json show-authorized-user` でサブになっているか、`-A` なしでメインのままか見る
 4. `~/.clasprc-sub.json` の中身を丸ごと Secrets の `CLASPRC_JSON` に入れる。中身は画面・チャット・リポジトリに出さない（クリップボードで渡して、済んだら消す）
 
-**メインに戻すとき**：`executeAs` が `USER_DEPLOYING` なので、サブがデプロイするとウェブアプリはサブの権限で動く。おかしくなったら、家のPCで `genba/gas/` から（`-A` なし＝メインで）`clasp update-deployment <デプロイID> -V <前の版の番号>`。そのあと Apps Script の「デプロイを管理」で、実行するユーザーがメインに戻ったか見る。初回テストの前の版は **9**（v2.2）
+**メインに戻すとき**：`executeAs` が `USER_DEPLOYING` なので、サブがデプロイするとウェブアプリはサブの権限で動く。おかしくなったら、家のPCで `genba/gas/` から（`-A` なし＝メインで）`clasp update-deployment <デプロイID> -V <前の版の番号>`。そのあと Apps Script の「デプロイを管理」で、実行するユーザーがメインに戻ったか見る。ボタン式にする前、メインで出した最後の版は **9**（v2.2）。ボタン式は版10から
 
 ## コミット
 
