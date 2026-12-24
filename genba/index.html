@@ -213,6 +213,9 @@ dialog .fl input{width:90px!important;text-align:center}
 .nn small{display:block;font-size:12px;color:var(--sub)}
 .nn .raw{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:var(--warn);background:var(--warn2);border-radius:5px;padding:0 5px}
 .nnext{flex:none;border:1px solid var(--g);background:var(--card);color:var(--g);border-radius:10px;min-height:42px;padding:0 12px;font-weight:700;font-size:14px}
+.tnrow{display:flex;gap:6px;align-items:stretch;margin-top:8px}
+.tnrow .tnote{flex:1;min-width:0;margin-top:0}
+.tnclr{flex:none;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;font-size:13px}
 .tnote{display:block;width:100%;text-align:left;border:0;font-size:14.5px;line-height:1.5;background:var(--bg);border-radius:8px;padding:8px 10px;margin-top:8px;min-height:40px;white-space:pre-wrap;overflow-wrap:anywhere}
 .tnmk{flex:none;font-size:13px}
 .tneeds{font-size:13.5px;background:var(--warn2);color:var(--warn);border-radius:8px;padding:6px 10px}
@@ -493,6 +496,7 @@ const priRank = t => { const i = PRI.indexOf(priOf(t)); return i < 0 ? PRI.lengt
 // ===== 画面の状態 =====
 let verSel = {}; // 員数表・作業リストで見ている版（空なら「今の階」）
 let sagyoPick = ""; // 作業を選んでいる版（空なら選んでいない）
+let pickFrame = []; // 今日の分を選び始めたときの上の枠（[{d, ids}]）。選んでいる間は並びを動かさない
 let openId = "", openMemo = "", sorting = false, picking = false, newPri = "", newRep = "", newDay = "", pickDay = "", busy = false;
 // 屋上（R階）は 100 として持つ。表示は「RF」。入力は「R」でも数字でもOK
 const ROOF = 100;
@@ -852,7 +856,7 @@ function todoLi(t) {
   if (openId === t.id && !sorting) {
     const nextF = t.rep === "階" ? (t.floor >= ROOF ? "（RFで終わり）" : `（次は${fl(nextFloor(t))}）`) : t.rep ? "（回数＋1）" : "";
     panel = `<div class="panel">
-      ${memo ? `<button type="button" class="tnote" data-tnote aria-label="メモを直す">📝 ${esc(memo)}</button>` : ""}
+      ${memo ? `<div class="tnrow"><button type="button" class="tnote" data-tnote aria-label="メモを直す">📝 ${esc(memo)}</button><button type="button" class="tnclr" data-tnclr>メモを消す</button></div>` : ""}
       ${t.state === "済" ? "" : `<div class="lbl">状態</div><div class="sts">${STATES.map(([s, l]) =>
         `<button type="button" data-st2="${s}" aria-pressed="${t.state === s}">${s === "確認待ち" ? "終わった" : s}</button>`).join("")}</div>`}
       ${t.state === "材料待ち" || needsOf(t).length ? `<div class="tneeds">🧰 足りない：${needsOf(t).map(n => esc(`${needLine(n)}（${n.state}）`)).join("、") || "まだ書いてない"}
@@ -1434,7 +1438,10 @@ function render() {
   const hasTmpl = st.data.todos.some(t => t.site === st.site && t.rep);
   const nNeed = boss ? tmplNeed().length : 0;
   const showPick = !picking && !sorting;
-  const days = showPick ? dayLists().map(l => ({ d: l.d, w: dayWord(l.d), list: pickList(l.d) })).filter(l => l.list.length) : [];
+  // 選んでいる間は、選び始めたときの枠のまま出す（チェックを入れても外しても項目は動かない）
+  const days = (showPick ? dayLists().map(l => ({ d: l.d, list: pickList(l.d) }))
+    : picking ? pickFrame.map(l => ({ d: l.d, list: open.filter(t => l.ids.includes(t.id)) })) : [])
+    .filter(l => l.list.length).map(l => ({ ...l, w: dayWord(l.d) }));
   const inPick = t => days.some(l => l.list.includes(t));
   const todoV = todo.filter(t => !inPick(t)), kutaiV = kutai.filter(t => !inPick(t));
 
@@ -1456,7 +1463,7 @@ function render() {
       <button class="go" type="submit" aria-label="足す">＋</button>
       ${boss ? `<div class="addday">📌 すぐやるなら${[0, 1].map(n => `<button type="button" data-nday="${n}" aria-pressed="${newDay === dayAfter(n)}">${n ? "明日" : "今日"}</button>`).join("")}</div>` : ""}
     </form>`}
-    ${days.map(({ d, w, list }) => { const old = w.includes("/"); return `<div class="today${w === "今日" ? "" : " later"}"><div class="th">📌 ${old ? `${w}に` : w}やること<small>${list.length}件${old ? "・前の分" : ""}</small>${old && boss ? `<button type="button" class="tclr" data-pold="${d}">📌 外す</button>` : ""}</div><ul class="todos">${list.map(todoLi).join("")}</ul></div>`; }).join("")}
+    ${days.map(({ d, w, list }) => { const old = w.includes("/"); if (picking) return `<div class="today${w === "今日" ? "" : " later"}"><div class="th">📌 選んであった分<small>${w}</small></div><ul class="todos">${list.map(todoLi).join("")}</ul></div>`; return `<div class="today${w === "今日" ? "" : " later"}"><div class="th">📌 ${old ? `${w}に` : w}やること<small>${list.length}件${old ? "・前の分" : ""}</small>${old && boss ? `<button type="button" class="tclr" data-pold="${d}">📌 外す</button>` : ""}</div><ul class="todos">${list.map(todoLi).join("")}</ul></div>`; }).join("")}
     ${todoV.length ? `${days.length ? `<div class="kh" style="margin-top:12px">ほかのやること</div>` : ""}<ul class="todos" id="openList">${todoV.map(todoLi).join("")}</ul>` : days.length ? "" : `<div class="empty">この現場のやることはありません</div>`}
     ${kutaiV.length && !sorting ? (() => { const fA = kutaiV.filter(isBody), fB = kutaiV.filter(t => !isBody(t)), top = topFloor();
       return `<div class="kutai"><div class="kh">🔁 くり返し作業${top ? `<small style="font-weight:500">（${top}階建て）</small>` : ""}</div>
@@ -1594,6 +1601,7 @@ document.addEventListener("click", async e => {
   if (b.id === "pickBtn") {
     picking = !picking; openId = "";
     if (!picking) return render();
+    pickFrame = dayLists().map(l => ({ d: l.d, ids: pickList(l.d).map(t => t.id) }));
     // 前の日の分が残ったまま選び始めたら、今日（15時すぎなら明日）の分に引き継ぐ
     const ls = dayLists().filter(l => pickList(l.d).length), old = ls.filter(l => l.d < dayAfter(0));
     pickDay = old.length || !ls.length ? defDay() : ls[0].d;
@@ -1658,6 +1666,10 @@ document.addEventListener("click", async e => {
       const v = await ask("一言メモ", `「${label(t)}」のメモ。空にすると消えます`, noteOf(t), "例：脚立は6尺がいる");
       if (v !== null && v !== noteOf(t)) act({ a: "set", id: t.id, x: { note: v.slice(0, 200) } }); // 開いたままにして、書いたメモが見えるように
       return;
+    }
+    if (ds.tnclr !== undefined) { // くり返し作業は済にしてもメモが残るので、1回で消せるように
+      if (!st.name) return askName();
+      act({ a: "set", id: t.id, x: { note: "" } }); return toast("メモを消しました");
     }
     if (ds.edit !== undefined) {
       const v = await ask("やることを直す", t.rep === "階" ? "階は済にすると自動で上がります" : "", t.text, "");
