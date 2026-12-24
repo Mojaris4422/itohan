@@ -53,9 +53,11 @@ jobs:
           clasp clone-script "$SCRIPT_ID"
           ls -la
           F=$(ls Code.* | head -1)
+          # 家のPC（Windows）から上げた本番は改行が CRLF、リポジトリは LF。改行の差は無視して見比べる
+          tr -d '\r' < "/tmp/honban/$F" > /tmp/honban.gs
           cd "$GITHUB_WORKSPACE"
           for c in $(git log --format=%H -- genba/gas/Code.gs); do
-            if git show "$c:genba/gas/Code.gs" | cmp -s - "/tmp/honban/$F"; then
+            if git show "$c:genba/gas/Code.gs" | tr -d '\r' | cmp -s - /tmp/honban.gs; then
               echo "本番はリポジトリの $c の版と同じ。続けます"
               exit 0
             fi

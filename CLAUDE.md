@@ -47,18 +47,27 @@ GitHub Pages で公開している：https://mojaris4422.github.io/itohan/
 `genba/gas/` の中で打つ。つなぎ先は `.clasp.json`（プロジェクトのID）、公開の設定は `appsscript.json`。ログイン情報（`~/.clasprc.json`）は**リポジトリに絶対に入れない**。
 
 1. `git pull` で最新にする
-2. 本番の今の中身が、前に上げた Code.gs と同じか確かめる（`clasp push` は本番のコードを丸ごと上書きするので、ブラウザで直接直した分があると消える）。リポジトリの外の空フォルダで `clasp clone-script <scriptId>` して見比べる。`genba/gas/` の中で `clasp pull` はしない（Code.gs が上書きされる）
+2. 本番の今の中身が、前に上げた Code.gs と同じか確かめる（`clasp push` は本番のコードを丸ごと上書きするので、ブラウザで直接直した分があると消える）。リポジトリの外の空フォルダで `clasp clone-script <scriptId>` して見比べる（改行の CRLF と LF の差は無視していい）。`genba/gas/` の中で `clasp pull` はしない（Code.gs が上書きされる）
 3. `clasp show-file-status` で、送るのが `Code.gs` と `appsscript.json` の2つだけか見る
 4. たかちゃんに「デプロイしていい？」と聞いてから `clasp push`（ここではまだ公開中の版は変わらない）
 5. `clasp update-deployment <デプロイID> -d "v2.2 〜"` で今のウェブアプリを新しい版にする。デプロイIDは `genba/index.html` の `API_URL` の `/s/` と `/exec` のあいだの文字
    - **`clasp create-deployment` を `-i` なしで使わない**（別のURLのウェブアプリができてしまう）
 6. `clasp list-deployments` で、そのIDの版（@の番号）が1つ上がったか見る。`API_URL` を開いて `{"ok":false,"err":"pass"}` が返れば動いている。最後に現場ボードを開いて確かめる
 
-元に戻すとき：`clasp update-deployment <デプロイID> -V <前の版の番号>`
+元に戻すとき：`clasp update-deployment <デプロイID> -V <前の版の番号>`（前の版の番号は、デプロイの前に `clasp list-deployments` で控えておく）
 
 ### 出先からデプロイする（ボタン式）
 
 `.github/workflows/deploy-gas.yml`。GitHub の Actions タブ →「現場ボード Code.gs デプロイ」→「Run workflow」を押したときだけ動く（自動では動かない）。中身は上の手順と同じで、本番の Code.gs がリポジトリのどの版とも違ったら止まる。ログイン情報は Secrets の `CLASPRC_JSON`（デプロイ専用のサブの Google アカウントのもの。メインの鍵は預けない）。
+
+**サブの鍵を作る・入れ替えるとき（家のPC）**
+
+1. サブに Apps Script とスプレッドシートを編集者で共有し、サブで Apps Script API をオン、エディタで `doGet` を1回実行して許可しておく
+2. `clasp -A ~/.clasprc-sub.json login`。`-A` で別のファイルに入れるので、メインの `~/.clasprc.json` は変わらない。`-u` で名前を付けない（ワークフローは `default` ユーザーで動く）。ブラウザでは**サブのアカウント**を選ぶ
+3. `clasp -A ~/.clasprc-sub.json show-authorized-user` でサブになっているか、`-A` なしでメインのままか見る
+4. `~/.clasprc-sub.json` の中身を丸ごと Secrets の `CLASPRC_JSON` に入れる。中身は画面・チャット・リポジトリに出さない（クリップボードで渡して、済んだら消す）
+
+**メインに戻すとき**：`executeAs` が `USER_DEPLOYING` なので、サブがデプロイするとウェブアプリはサブの権限で動く。おかしくなったら、家のPCで `genba/gas/` から（`-A` なし＝メインで）`clasp update-deployment <デプロイID> -V <前の版の番号>`。そのあと Apps Script の「デプロイを管理」で、実行するユーザーがメインに戻ったか見る。初回テストの前の版は **9**（v2.2）
 
 ## コミット
 
