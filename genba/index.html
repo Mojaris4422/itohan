@@ -1850,11 +1850,11 @@ document.addEventListener("submit", async e => {
     floor = parseFloor(f);
   }
   const pri = newPri, day = isLeader() ? newDay : "", id = uid(); newPri = ""; newRep = ""; newDay = "";
+  $("newTodo").blur(); // 足したらキーボードを閉じる（続けて足すときは欄をもう一度タップ）
   $("newTodo").value = ""; // 足したので空に（描き直しでも書きかけは残るため）
   // 優先つきはその段の一番上、なしは一番下に入る（くり返しは別の欄なので一番下）
   act({ a: "add", id, site: st.site, text: v, order: pri && !rep ? tierTop(pri) : nextOrder(), pri, ...(rep ? { rep, floor } : {}) });
   if (day) { pickPut(day, [...idsOf(day), id]); toast(`${dayWord(day)}の分に入れました`); }
-  setTimeout(() => $("newTodo") && $("newTodo").focus(), 0);
 });
 document.addEventListener("input", e => {
   if (SUG[e.target.id]) sugDraw(e.target);
