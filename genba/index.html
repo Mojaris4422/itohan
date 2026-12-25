@@ -206,6 +206,7 @@ dialog .fl input{width:90px!important;text-align:center}
 .nd{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:3px 0}
 .nmk{flex:none;min-width:38px;height:24px;border-radius:6px;font-size:11.5px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2px solid var(--ng);color:var(--ng);background:var(--ng2)}
 .n-発注済 .nmk{border-color:var(--blue);color:var(--blue);background:var(--blue2)}
+.n-倉庫にある .nmk{border-color:var(--warn);color:var(--warn);background:var(--warn2)}
 .n-届いた .nmk{border-color:var(--g);color:#fff;background:var(--g)}
 .n-届いた .nn b{color:var(--sub);font-weight:500}
 .nn{flex:1;min-width:0;text-align:left;border:0;background:none;padding:4px 2px;min-height:44px;color:var(--ink);word-break:break-word;line-height:1.35}
@@ -220,7 +221,19 @@ dialog .fl input{width:90px!important;text-align:center}
 .tnmk{flex:none;font-size:13px}
 .tneeds{font-size:13.5px;background:var(--warn2);color:var(--warn);border-radius:8px;padding:6px 10px}
 .lbl2{font-size:12px;color:var(--sub);font-weight:700;margin:12px 0 4px}
-#needSt button{min-height:42px}
+#needSt,#needTo{display:flex}
+#needSt button,#needTo button{min-height:42px;flex:1;padding:0 4px;font-size:13.5px}
+.bigs{display:grid;gap:8px;margin-top:12px}
+.bigs button{border:2px solid var(--line);background:var(--bg);border-radius:12px;min-height:56px;padding:6px 12px;font-weight:700;font-size:16px;color:var(--ink);text-align:left}
+.bigs button small{display:block;font-size:12.5px;font-weight:500;color:var(--sub)}
+.whbox{border:2px solid var(--warn);border-radius:10px;padding:8px 10px;margin-top:10px}
+.whbox>b{font-size:14px;color:var(--warn)}
+.whbox ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.whbox li button,.whbox li>span{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:2px solid var(--line);background:var(--bg);border-radius:10px;min-height:48px;padding:4px 10px;color:var(--ink);font-size:15px;font-weight:700;word-break:break-word}
+.whbox li small{display:block;font-size:12px;font-weight:500;color:var(--sub)}
+.whbox li button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.whbox li button[aria-pressed=true] small{color:#fff}
+.whbox i{flex:none;width:22px;text-align:center;font-style:normal;font-size:18px}
 .q.qrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .qbtn{margin-left:auto;border:1px solid var(--line);background:var(--bg);border-radius:999px;font-size:12px;font-weight:700;padding:3px 10px;color:var(--ink)}
 .memos{display:grid;gap:4px}
@@ -389,8 +402,16 @@ footer button{border:0;background:none;color:var(--sub);text-decoration:underlin
   <div class="sug" id="sug-needI"></div>
   <input id="needQ" autocomplete="off" maxlength="20" placeholder="数量（例：2巻、10個）" aria-label="数量" style="margin-top:8px">
   <div id="needUBox"><input id="needU" autocomplete="off" maxlength="120" placeholder="何に使う（例：4Fの配線）" aria-label="何に使う" style="margin-top:8px"></div>
-  <div id="needStBox"><div class="lbl2">状態（職長）</div><div class="seg" id="needSt"></div></div>
+  <div id="needStBox"><div class="lbl2">状態（職長）</div><div class="seg" id="needSt"></div>
+    <div id="needToBox"><div class="lbl2">どこに届く？</div><div class="seg" id="needTo"></div></div></div>
   <div class="btns"><button value="cancel" type="submit">やめる</button><button class="del" value="del" type="submit" id="needDel">消す</button><button class="ok" value="ok" type="submit">保存</button></div>
+</form></dialog>
+
+<dialog id="needWDlg"><form method="dialog">
+  <h3 id="needWH"></h3>
+  <p id="needWP"></p>
+  <div class="bigs" id="needWB"></div>
+  <div class="btns"><button value="cancel" type="submit">やめる</button></div>
 </form></dialog>
 
 <dialog id="tmplDlg"><form method="dialog">
@@ -450,7 +471,7 @@ try { pass = Object.assign(pass, JSON.parse(localStorage.getItem(PASS_KEY) || "n
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const savePass = () => { try { localStorage.setItem(PASS_KEY, JSON.stringify(pass)); } catch (e) {} };
 const isLeader = () => !!st.leader;
-const fromServer = o => ({ sites: o.sites || [], todos: o.todos || [], reports: o.reports || [], memos: o.memos || [], zans: o.zans || [], needs: o.needs || [], siteX: o.siteX || {}, v: o.v || 1 });
+const fromServer = o => ({ sites: o.sites || [], todos: o.todos || [], reports: o.reports || [], memos: o.memos || [], zans: o.zans || [], needs: o.needs || [], needSt: o.needSt || [], siteX: o.siteX || {}, v: o.v || 1 });
 if (!st.data.memos) st.data.memos = [];
 if (!st.data.zans) st.data.zans = [];
 if (!st.data.needs) st.data.needs = [];
@@ -523,13 +544,14 @@ function applyLocal(op) {
   // やることを済にしたら、ひもづいた足りないものは「届いた」
   const arrived = id => (d.needs || []).forEach(n => { if (n.todo === id && n.state !== "届いた") { n.state = "届いた"; n.sBy = op.name; n.sAt = now; } });
   const needPush = (o, site) => { if (o.item && !d.needs.some(n => n.id === o.id))
-    d.needs.push({ id: o.id, at: now, site, item: o.item, qty: o.qty || "", use: o.use || "", by: op.name, state: "未発注", todo: o.todo || "", sBy: "", sAt: 0, raw: true }); };
+    d.needs.push({ id: o.id, at: now, site, item: o.item, qty: o.qty || "", use: o.use || "", by: op.name, state: "未発注", todo: o.todo || "", sBy: "", sAt: 0, raw: true, x: mixX({}, o.x) }); };
   if (!d.needs) d.needs = [];
   if (op.a === "needAdd") needPush(op, op.site);
   if (op.a === "needSet") { const n = d.needs.find(x => x.id === op.id); if (n) {
     if (op.item && op.item !== n.item) { n.item = op.item; n.raw = true; }
     if (op.qty !== undefined) n.qty = op.qty;
     if (op.use !== undefined) n.use = op.use;
+    if (op.x) n.x = mixX(n.x, op.x);
     if (op.state === "消") d.needs = d.needs.filter(x => x.id !== op.id);
     else if (op.state) { n.state = op.state; n.sBy = op.name; n.sAt = now; } } }
   if (op.a === "site" && !d.sites.includes(op.site)) d.sites.push(op.site);
@@ -1013,32 +1035,75 @@ function zanDlg(z, focusQty) {
 }
 // ===== 足りないもの =====
 // 「足りないもの」シートに1品目1行。入り口は、やることを「材料待ち」にしたとき（やることにひもづく）と上がり報告と「＋ 足す」
-// 状態（未発注→発注済→届いた）を変えるのは職長だけ。やることを済にすると、ひもづいたものは届いたになる
-const NEED_ST = ["未発注", "発注済", "届いた"];
-const NEED_MK = { "未発注": "未", "発注済": "発注", "届いた": "届" };
+// 状態（未発注→発注済→倉庫にある→届いた）を変えるのは職長だけ。「倉庫にある」＝倉庫には来たが、まだ現場に持っていっていない
+// 「その他」の x.to＝納品先（倉庫／現場）、x.load＝倉庫から積んだ日（員数表の上でチェックしたもの。その日のうちは戻せる）
+// やることを済にすると、ひもづいたものは届いたになる
+const NEED_ST = ["未発注", "発注済", "倉庫にある", "届いた"], WH = "倉庫にある";
+const hasWh = () => (st.data.needSt || []).includes(WH); // Code.gs が v2.3 より前なら「倉庫にある」は出さない
+const needTo = n => (n.x || {}).to || "";
+const NEED_MK = { "未発注": "未", "発注済": "発注", "倉庫にある": "倉庫", "届いた": "届" };
 const siteNeeds = () => (st.data.needs || []).filter(n => n.site === st.site)
   .sort((a, b) => (NEED_ST.indexOf(a.state) - NEED_ST.indexOf(b.state)) || (a.at - b.at));
 const needLine = n => `${n.item}${n.qty ? ` ${n.qty}` : ""}`;
 const needsOf = t => (st.data.needs || []).filter(n => n.todo === t.id && n.state !== "届いた");
 function needLi(n) {
-  const boss = isLeader(), nx = NEED_ST[NEED_ST.indexOf(n.state) + 1];
+  const boss = isLeader();
+  const nx = n.state === "未発注" ? "発注した" : n.state === WH ? "持ってった" : n.state === "発注済" ? (hasWh() && needTo(n) === "倉庫" ? "倉庫に来た" : "届いた") : "";
+  const stt = n.state === "発注済" && needTo(n) ? `発注済（${needTo(n)}へ）` : n.state;
   return `<li class="nd n-${esc(n.state)}">
     <span class="nmk">${NEED_MK[n.state]}</span>
     <button type="button" class="nn" data-nedit="${esc(n.id)}"><b>${esc(needLine(n))}</b>${n.raw && !knownItems().has(n.item) ? `<small class="raw">未整理</small>` : ""}
-      <small>${n.use ? `${esc(n.use)}・` : ""}${esc(n.by)} ${md(n.at)}${n.state !== "未発注" && n.sBy ? `　${n.state}：${esc(n.sBy)} ${md(n.sAt)}` : ""}</small></button>
-    ${boss && nx ? `<button type="button" class="nnext" data-nnext="${esc(n.id)}">${nx === "発注済" ? "発注した" : "届いた"}</button>` : ""}
+      <small>${n.use ? `${esc(n.use)}・` : ""}${esc(n.by)} ${md(n.at)}${n.state !== "未発注" && n.sBy ? `　${esc(stt)}：${esc(n.sBy)} ${md(n.sAt)}` : ""}</small></button>
+    ${boss && nx ? `<button type="button" class="nnext" data-nnext="${esc(n.id)}">${nx}</button>` : ""}
   </li>`;
 }
 function needCard() {
   const ns = siteNeeds(), open = ns.filter(n => n.state !== "届いた"), got = ns.filter(n => n.state === "届いた");
   const c = s => ns.filter(n => n.state === s).length;
   return `<section class="card">
-    <h2>🧰 足りないもの <small>${open.length ? [c("未発注") && `未発注${c("未発注")}`, c("発注済") && `発注済${c("発注済")}`].filter(Boolean).join("・") : ""}</small><span class="sp"></span>
+    <h2>🧰 足りないもの <small>${open.length ? [c("未発注") && `未発注${c("未発注")}`, c("発注済") && `発注済${c("発注済")}`, c(WH) && `倉庫${c(WH)}`].filter(Boolean).join("・") : ""}</small><span class="sp"></span>
       ${open.length ? `<button type="button" id="needCopy">コピー</button>` : ""}<button type="button" id="needAdd">＋ 足す</button></h2>
     ${open.length ? `<ul class="needs">${open.map(needLi).join("")}</ul>` : `<div class="empty">今は足りないものはありません</div>`}
     ${got.length ? `<details class="donebox"><summary>届いた ${got.length}件（最近の分）</summary><ul class="needs">${got.map(needLi).join("")}</ul></details>` : ""}
-    <div class="hint">やることを「材料待ち」にしたときと、上がり報告の「足りないもの」からも入ります${isLeader() ? "" : "。発注した・届いたにするのは職長"}</div>
+    <div class="hint">やることを「材料待ち」にしたときと、上がり報告の「足りないもの」からも入ります${isLeader() ? "" : "。状態を変えるのは職長"}</div>
   </section>`;
+}
+// 大きいボタンから1つ選ぶ。opts：[値, 見出し, 説明]
+function pickBig(title, text, opts) {
+  return new Promise(res => {
+    const d = $("needWDlg");
+    $("needWH").textContent = title; $("needWP").textContent = text;
+    $("needWB").innerHTML = opts.map(([v, h, s]) => `<button type="submit" value="${v}">${h}<small>${s}</small></button>`).join("");
+    d.onclose = () => res(d.returnValue === "cancel" ? "" : d.returnValue);
+    d.returnValue = ""; d.showModal();
+  });
+}
+// 「発注した」「倉庫に来た」「届いた」「持ってった」を押したとき
+async function needNext(n) {
+  if (!st.name) return askName();
+  const go = (state, x) => {
+    const cur = (st.data.needs || []).find(y => y.id === n.id);
+    if (cur && cur.state === n0) act({ a: "needSet", id: n.id, state, ...(x ? { x } : {}) }); // 選んでいる間に変わっていたら何もしない
+  }, n0 = n.state;
+  if (!hasWh()) return go(n0 === "未発注" ? "発注済" : "届いた");
+  if (n0 === "未発注") {
+    const v = await pickBig("どこに届く？", needLine(n), [["倉庫", "発注した → 倉庫に届く", "あとで自分たちで現場に持っていく"], ["現場", "発注した → 現場に届く", "現場納品"], ["ある", "もう倉庫にある", "発注しない。持っていくだけ"]]);
+    if (v === "ある") go(WH); else if (v) go("発注済", { to: v });
+  } else if (n0 === "発注済" && needTo(n) === "倉庫") go(WH);
+  else if (n0 === "発注済" && !needTo(n)) { // 納品先を入れる前に発注した分
+    const v = await pickBig("どこに届いた？", needLine(n), [["倉庫", "倉庫に来た", "まだ現場に持っていっていない"], ["現場", "現場に届いた", "もう現場にある"]]);
+    if (v) go(v === "倉庫" ? WH : "届いた", { to: v });
+  } else go("届いた");
+}
+// 員数表の一番上に出す「倉庫にあるもの」。今日積んだ分はチェック付きで残して、押しまちがいを戻せるようにする
+const whNeeds = () => siteNeeds().filter(n => n.state === WH || (n.state === "届いた" && (n.x || {}).load === dayAfter(0)));
+function whBox() {
+  const ns = whNeeds(), left = ns.filter(n => n.state === WH).length;
+  if (!hasWh() || !ns.length) return "";
+  return `<div class="whbox"><b>📦 倉庫にある足りないもの ${left ? `あと${left}件` : "ぜんぶ積んだ"}</b><ul>${ns.map(n => {
+    const on = n.state !== WH, body = `<i>${on ? "✓" : "□"}</i><span>${esc(needLine(n))}${n.use ? `<small>${esc(n.use)}</small>` : ""}</span>`;
+    return `<li>${isLeader() ? `<button type="button" data-nload="${esc(n.id)}" aria-pressed="${on}">${body}</button>` : `<span>${body}</span>`}</li>`; }).join("")}</ul>
+    <div class="hint">${isLeader() ? "カゴに積んだらタップ。「届いた」になります（今日のうちは、もう一度押すと戻る）" : "積んだら職長に言ってください（チェックは職長）"}</div></div>`;
 }
 // 足りないものを足す・直す。t：材料待ちにするやること（ひもづける）。n：直す品目
 function needDlg({ t, n } = {}) {
@@ -1049,11 +1114,15 @@ function needDlg({ t, n } = {}) {
   $("needI").value = n ? n.item : ""; $("needQ").value = n ? n.qty : "";
   $("needU").value = n ? n.use : ""; $("needUBox").hidden = !!t || !!(n && n.todo);
   $("needStBox").hidden = !(n && boss);
-  $("needSt").innerHTML = n ? NEED_ST.map(s => `<button type="button" data-nst="${s}" aria-pressed="${n.state === s}">${s}</button>`).join("") : "";
+  $("needSt").innerHTML = n ? NEED_ST.filter(s => s !== WH || hasWh()).map(s => `<button type="button" data-nst="${s}" aria-pressed="${n.state === s}">${s}</button>`).join("") : "";
   $("needDel").hidden = !(n && boss);
-  let ns = n ? n.state : "";
+  let ns = n ? n.state : "", to = n ? needTo(n) : "";
+  const drawTo = () => { $("needToBox").hidden = !(hasWh() && ns === "発注済");
+    $("needTo").innerHTML = ["倉庫", "現場"].map(s => `<button type="button" data-nto="${s}" aria-pressed="${to === s}">${s}</button>`).join(""); };
+  $("needTo").onclick = e => { const b = e.target.closest("[data-nto]"); if (b) { to = b.dataset.nto; drawTo(); } };
+  drawTo();
   $("needSt").onclick = e => { const b = e.target.closest("[data-nst]"); if (!b) return; ns = b.dataset.nst;
-    $("needSt").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); };
+    $("needSt").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); drawTo(); };
   d.onclose = () => {
     const v = d.returnValue;
     if (v !== "ok" && v !== "del") return;
@@ -1072,6 +1141,7 @@ function needDlg({ t, n } = {}) {
       if (qty !== n.qty) op.qty = qty;
       if (!n.todo && use !== n.use) op.use = use;
       if (boss && ns !== n.state) op.state = ns;
+      if (boss && ns === "発注済" && to !== needTo(n)) op.x = { to };
       if (Object.keys(op).length > 2) act(op);
     } else act({ a: "needAdd", id: uid(), site: st.site, item, qty, use });
   };
@@ -1146,15 +1216,17 @@ function inzuView() {
 function inzuBox() {
   const on = openMemo === "inzu", { vs, fs, sel, src, list, m } = inzuView();
   const cells = list.flatMap(r => INZU_COLS.map(([c]) => r[c]).filter(Boolean)), nOn = cells.filter(x => x.on).length;
-  const head = `<button type="button" class="mh" id="inzuOpen" aria-expanded="${on}"><span class="mt">🧺 員数表</span><small>${vs.length ? (nOn ? `積んだ ${nOn}/${cells.length}` : `${list.length}品目`) : "まだない"}</small><span class="chev">${on ? "▲" : "▼"}</span></button>`;
+  const whN = hasWh() ? whNeeds().filter(n => n.state === WH).length : 0;
+  const head = `<button type="button" class="mh" id="inzuOpen" aria-expanded="${on}"><span class="mt">🧺 員数表</span><small>${whN ? `📦倉庫${whN}・` : ""}${vs.length ? (nOn ? `積んだ ${nOn}/${cells.length}` : `${list.length}品目`) : "まだない"}</small><span class="chev">${on ? "▲" : "▼"}</span></button>`;
   if (!on) return `<div class="memo" style="margin-bottom:4px">${head}</div>`;
-  if (!vs.length) return `<div class="memo on" style="margin-bottom:4px">${head}<div class="mb"><div class="empty">倉庫でカゴに積むものの一覧。スラブと壁に分けて、品目の抜けを防ぎます</div><div class="acts"><button type="button" class="ok" data-vnew="inzu">＋ 員数表を作る</button></div></div></div>`;
+  if (!vs.length) return `<div class="memo on" style="margin-bottom:4px">${head}<div class="mb">${whBox()}<div class="empty">倉庫でカゴに積むものの一覧。スラブと壁に分けて、品目の抜けを防ぎます</div><div class="acts"><button type="button" class="ok" data-vnew="inzu">＋ 員数表を作る</button></div></div></div>`;
   const zans = new Map(siteZans().filter(z => z.qty > 0).map(z => [z.item, zq(z)]));
   const miss = verMiss({ fs, sel, src });
   const frees = [...new Set(INZU_COLS.map(([c]) => src[c].m).filter(Boolean))].map(v => ({ v, t: inzuParse(v).free })).filter(x => x.t || x.v === m);
   const cell = (r, [c, name]) => { const x = r[c]; if (!x) return `<span class="no" aria-label="${name}では使わない">－</span>`;
     return `<button type="button" class="ic" data-icol="${c}" data-iid="${esc(x.id)}" aria-pressed="${x.on}" aria-label="${esc(r.name)} ${name} ${esc(x.q)}"${src[c].f ? "" : " disabled"}>${x.on ? "✓ " : ""}${esc(x.q)}</button>`; };
   return `<div class="memo on" style="margin-bottom:4px">${head}<div class="mb">
+    ${whBox()}
     ${verChips("inzu", { vs, fs, sel })}
     ${verMissNote("inzu", miss)}
     ${list.length ? `<ul class="iz"><li class="ih"><span></span>${INZU_COLS.map(([c, name]) => { const xs = list.map(r => r[c]).filter(Boolean);
@@ -1638,12 +1710,17 @@ document.addEventListener("click", async e => {
   if (b.id === "needAdd") return needDlg();
   if (b.id === "needCopy") {
     const ns = siteNeeds().filter(n => n.state !== "届いた");
-    const txt = [`【足りないもの】${st.site}`, ...ns.map(n => `・${needLine(n)}${n.use ? `（${n.use}）` : ""}${n.state === "発注済" ? " ※発注済" : ""}`)].join("\n");
+    const txt = [`【足りないもの】${st.site}`, ...ns.map(n => `・${needLine(n)}${n.use ? `（${n.use}）` : ""}${n.state === "未発注" ? "" : ` ※${n.state}`}`)].join("\n");
     return toast(await copy(txt) ? "コピーしました" : "コピーできませんでした");
   }
-  const nn = (ds.nedit || ds.nnext) && (st.data.needs || []).find(x => x.id === (ds.nedit || ds.nnext));
+  const nn = (ds.nedit || ds.nnext || ds.nload) && (st.data.needs || []).find(x => x.id === (ds.nedit || ds.nnext || ds.nload));
   if (nn && ds.nedit) return needDlg({ n: nn });
-  if (nn && ds.nnext) { const nx = NEED_ST[NEED_ST.indexOf(nn.state) + 1]; if (nx) act({ a: "needSet", id: nn.id, state: nx }); return; }
+  if (nn && ds.nnext) return needNext(nn);
+  if (nn && ds.nload) {
+    if (!st.name) return askName();
+    const on = nn.state === WH; // 積んだ → 届いた。もう一度押すと倉庫にあるに戻す
+    return act({ a: "needSet", id: nn.id, state: on ? "届いた" : WH, x: { load: on ? dayAfter(0) : null } });
+  }
   if (t) {
     // 材料待ちにするときは「何が足りない？」を聞く（やることにひもづけて残す）
     if (ds.st2 === "材料待ち" && t.state !== "材料待ち") { if (!st.name) return askName(); return needDlg({ t }); }

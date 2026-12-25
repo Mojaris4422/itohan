@@ -38,6 +38,10 @@
 //  ・足すのと品名・数量・何に使うかを直すのはみんな。状態を変える・消すのは職長だけ（くろたんはシートを直接直して発注済にする）
 //  ・やることを済にしたら、ひもづいた足りないものは「届いた」にする。届いた方からやることは動かさない
 //  ・品名は残材と同じ決まりでくろたんがそろえる（班が入れた品目は「未整理」、画面から品名を直しても「未整理」に戻る）
+// ── v2.3（2026-12-25）：足りないものの「倉庫にある」──
+//  ・状態に「倉庫にある」（倉庫には届いたが、まだ現場に持っていっていない）を足した。未発注 → 発注済 → 倉庫にある → 届いた
+//  ・納品先などは「その他」に入れる（to：倉庫／現場、load：倉庫から積んだ印）。中身の決まりは画面側
+//  ・使える状態の一覧 needSt も返す。画面はこれを見て「倉庫にある」が使えるかを決める
 
 const SS_ID = "1D_pVLmi2_iCKIrYk2tyeXGV1O_XhsY8zanm6Usq3JTo"; // 伊藤班ツールデータベースのID（シートは非公開なので、IDだけでは中は見られない）
 
@@ -61,9 +65,9 @@ const C = { id: 1, site: 2, text: 3, pri: 4, state: 5, order: 6, rep: 7, floor: 
 const M = { id: 1, site: 2, title: 3, body: 4, who: 5, order: 6, state: 7, by: 8, at: 9, eBy: 10, eAt: 11, x: 12 };
 // 残材の列（1から数える）。数はマモノの数（ハンパはマモノに換算して入れる）。約は「約」か空。状態は「未整理」（班が足したまま）・空（整理済み）・「消」
 const Z = { id: 1, site: 2, item: 3, qty: 4, approx: 5, unit: 6, state: 7, order: 8, by: 9, at: 10, x: 11 };
-// 足りないものの列（1から数える）。状態は 未発注・発注済・届いた・消。品名の整理は「未整理」（班が入れたまま）か空（くろたんがそろえた）
+// 足りないものの列（1から数える）。状態は 未発注・発注済・倉庫にある・届いた・消。品名の整理は「未整理」（班が入れたまま）か空（くろたんがそろえた）
 const N = { id: 1, at: 2, site: 3, item: 4, qty: 5, use: 6, by: 7, state: 8, todo: 9, sBy: 10, sAt: 11, raw: 12, x: 13 };
-const NEED_STATES = ["未発注", "発注済", "届いた"];
+const NEED_STATES = ["未発注", "発注済", "倉庫にある", "届いた"];
 const STATES = ["未","やりかけ", "材料待ち", "段取り待ち", "確認待ち"]; // みんなが付けられる状態（済・消は職長だけ）
 const KEEP_DONE_DAYS = 3;  // 済になってから何日まで画面に出すか
 const REPORT_DAYS = 3;     // 何日前までの報告を画面に出すか
@@ -168,8 +172,8 @@ function data_(level) {
     .map(r => ({ id: String(r[N.id - 1]), at: t_(r[N.at - 1]), site: String(r[N.site - 1]), item: String(r[N.item - 1]),
       qty: String(r[N.qty - 1]), use: String(r[N.use - 1]), by: String(r[N.by - 1]),
       state: NEED_STATES.indexOf(String(r[N.state - 1])) >= 0 ? String(r[N.state - 1]) : "未発注",
-      todo: String(r[N.todo - 1] || ""), sBy: String(r[N.sBy - 1]), sAt: t_(r[N.sAt - 1]), raw: String(r[N.raw - 1]) === "未整理" }));
-  return { ok: true, v: VERSION, leader: level === 2, sites, siteX, todos, reports, memos, zans, needs };
+      todo: String(r[N.todo - 1] || ""), sBy: String(r[N.sBy - 1]), sAt: t_(r[N.sAt - 1]), raw: String(r[N.raw - 1]) === "未整理", x: x_(r[N.x - 1]) }));
+  return { ok: true, v: VERSION, needSt: NEED_STATES, leader: level === 2, sites, siteX, todos, reports, memos, zans, needs };
 }
 
 // 足りないものを1品目足す（みんな）。2回届いても1件だけ
