@@ -602,9 +602,37 @@ function act(op) {
   save(); render(); flush();
 }
 
+// ===== 裏の更新で操作のじゃまをしない（v2.4） =====
+// 届いたデータが画面と同じなら描き直さない。ちがっていても、入力中・触っている最中は手が止まるまで待つ
+const QUIET_MS = 1500;    // 最後に触ってからこれだけたったら描き直してよい
+const FRESH_MS = 60000;   // アプリを切り替えて戻ったとき、前の更新からこれ以内なら読み直さない（「更新」ボタンはいつでも読む）
+let touchedAt = 0, lateT = 0;
+["pointerdown", "keydown", "input", "scroll"].forEach(n => document.addEventListener(n, () => { touchedAt = Date.now(); }, { capture: true, passive: true }));
+const handsOn = () => !!drag || !!document.querySelector("dialog[open]") || Date.now() - touchedAt < QUIET_MS
+  || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+// 見くらべ用の形。スマホとシートで出る差（項目の順番・空の項目・時刻の秒のずれ）はならす
+function lookOf(v, k) {
+  if (Array.isArray(v)) return v.map(x => lookOf(x));
+  if (v && typeof v === "object") {
+    const o = {};
+    Object.keys(v).sort().forEach(n => { const x = lookOf(v[n], n); if (x && !(typeof x === "object" && !Object.keys(x).length)) o[n] = x; });
+    return o;
+  }
+  return /^(at|sAt|eAt|last)$/.test(k || "") ? Math.floor(v / 60000) : v;
+}
+let drawnLook = ""; // いま画面に出ている中身
+const lookNow = () => JSON.stringify([lookOf(st.data), st.leader, ymd(new Date())]);
+function renderLater() {
+  clearTimeout(lateT);
+  if (lookNow() === drawnLook) return;
+  if (handsOn()) { lateT = setTimeout(renderLater, 500); return; }
+  render();
+}
+
 async function flush() {
   if (busy || !pass.p) return;
   busy = true; drawSync();
+  let lead = false;
   const ops = st.outbox.slice();
   try {
     let r;
@@ -615,6 +643,7 @@ async function flush() {
     if (!o.ok) throw new Error(o.err || "ng");
     st.outbox = st.outbox.slice(ops.length);
     if (pass.lp && !o.leader) { pass.lp = ""; savePass(); toast("職長の合言葉がちがいます"); }
+    if (st.leader !== !!o.leader) lead = true; // 職長モードの切り替えは待たせない
     st.leader = !!o.leader;
     st.data = fromServer(o);
     st.outbox.forEach(applyLocal); // 送っている間に増えた操作をのせ直す
@@ -622,7 +651,8 @@ async function flush() {
   } catch (e) {
     st.sync.err = "つながらない";
   }
-  busy = false; save(); render();
+  busy = false; save(); drawSync();
+  if (lead) render(); else renderLater();
   if (st.outbox.length && !st.sync.err) flush();
 }
 
@@ -1064,7 +1094,7 @@ function needCard() {
     <h2>🧰 足りないもの <small>${open.length ? [c("未発注") && `未発注${c("未発注")}`, c("発注済") && `発注済${c("発注済")}`, c(WH) && `倉庫${c(WH)}`].filter(Boolean).join("・") : ""}</small><span class="sp"></span>
       ${open.length ? `<button type="button" id="needCopy">コピー</button>` : ""}<button type="button" id="needAdd">＋ 足す</button></h2>
     ${open.length ? `<ul class="needs">${open.map(needLi).join("")}</ul>` : `<div class="empty">今は足りないものはありません</div>`}
-    ${got.length ? `<details class="donebox"><summary>届いた ${got.length}件（最近の分）</summary><ul class="needs">${got.map(needLi).join("")}</ul></details>` : ""}
+    ${got.length ? `<details class="donebox" data-keep="got"><summary>届いた ${got.length}件（最近の分）</summary><ul class="needs">${got.map(needLi).join("")}</ul></details>` : ""}
     <div class="hint">やることを「材料待ち」にしたときと、上がり報告の「足りないもの」からも入ります${isLeader() ? "" : "。状態を変えるのは職長"}</div>
   </section>`;
 }
@@ -1485,7 +1515,17 @@ function memoDlg(m) {
   d.returnValue = ""; d.showModal(); setTimeout(() => (m ? $("memoB") : $("memoT")).focus(), 50);
 }
 
+// 描き直しても、足す欄に書きかけの文字と、開いてある「済」「届いた」の欄は残す
+let drawnSite = "";
 function render() {
+  const same = drawnSite === st.site, typed = same && $("newTodo") ? $("newTodo").value : "";
+  const opened = same ? [...document.querySelectorAll("#main details[data-keep][open]")].map(x => x.dataset.keep) : [];
+  draw();
+  drawnSite = st.site; drawnLook = lookNow();
+  if (typed && $("newTodo")) $("newTodo").value = typed;
+  opened.forEach(k => { const x = document.querySelector(`#main details[data-keep="${k}"]`); if (x) x.open = true; });
+}
+function draw() {
   const locked = !pass.p;
   $("gate").hidden = !locked; $("app").hidden = !!locked; $("foot").hidden = !!locked;
   if (locked) { setTimeout(() => $("gatePass").focus(), 50); return; }
@@ -1549,7 +1589,7 @@ function render() {
         <button type="button" id="pickClear"${n ? "" : " disabled"}>選び直す</button>
       </div>`; })() : ""}
     ${!sorting && !picking && nNeed ? `<button type="button" class="tmplbtn" id="tmplBtn">${hasTmpl ? `＋ くり返し作業を足す・直す（${nNeed}件）` : "＋ 躯体のくり返し作業を入れる"}</button>` : ""}
-    ${done.length && !sorting && !picking ? `<details class="donebox"${done.some(t => t.id === openId) ? " open" : ""}><summary>済 ${done.length}件（最近の分）</summary><ul class="todos">${done.map(todoLi).join("")}</ul></details>` : ""}
+    ${done.length && !sorting && !picking ? `<details class="donebox" data-keep="done"${done.some(t => t.id === openId) ? " open" : ""}><summary>済 ${done.length}件（最近の分）</summary><ul class="todos">${done.map(todoLi).join("")}</ul></details>` : ""}
     ${sorting || picking ? "" : `<div class="hint">いつでも更新OK。項目をタップで状態を変える・直す${boss ? "・済にする・消す" : ""}</div>`}
   </section>
 
@@ -1810,6 +1850,7 @@ document.addEventListener("submit", async e => {
     floor = parseFloor(f);
   }
   const pri = newPri, day = isLeader() ? newDay : "", id = uid(); newPri = ""; newRep = ""; newDay = "";
+  $("newTodo").value = ""; // 足したので空に（描き直しでも書きかけは残るため）
   // 優先つきはその段の一番上、なしは一番下に入る（くり返しは別の欄なので一番下）
   act({ a: "add", id, site: st.site, text: v, order: pri && !rep ? tierTop(pri) : nextOrder(), pri, ...(rep ? { rep, floor } : {}) });
   if (day) { pickPut(day, [...idsOf(day), id]); toast(`${dayWord(day)}の分に入れました`); }
@@ -1825,7 +1866,7 @@ document.addEventListener("input", e => {
 render();
 if (pass.p && !st.name) askName();
 flush();
-document.addEventListener("visibilitychange", () => { if (!document.hidden) flush(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && (st.outbox.length || st.sync.err || Date.now() - st.sync.at > FRESH_MS)) flush(); });
 window.addEventListener("online", flush);
 </script>
 </body>
